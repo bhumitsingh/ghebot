@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  AgentEvent,
+  ApprovalDecision,
+  ApprovalRequest,
+  ChatMessage,
+  ConversationPatch,
+  ConversationSummary,
+  PublicSettings,
+  SettingsUpdate,
+} from '../shared/types';
+import { ApprovalDialog } from './components/ApprovalDialog';
+import { ChatView } from './components/ChatView';
+import { CustomizePanel, type CustomizeTarget } from './components/CustomizePanel';
+import { Composer } from './components/Composer';
+import { KeySetupDialog } from './components/KeySetupDialog';
+import { describeError } from '../shared/errors';
+import type { LiveDelegation } from './components/DelegationCard';
+import { SettingsDialog } from './components/SettingsDialog';
+import { Sidebar } from './components/Sidebar';
+import { TopBar } from './components/TopBar';
+import { useVoice } from './useVoice';
+
+const ONBOARDED_KEY = 'agent-desk.onboarded';
+
+/**
+ * Whether to ask for a key. Hosted providers always need one. A generic OpenAI-compatible
+ * server may be local and keyless, so it is only asked about once, or never when sending.
+ */
+function needsKey(settings: PublicSettings, sending = false): boolean {
+  if (settings.provider.hasApiKey) return false;
+  if (settings.provider.providerId !== 'openai-compatible') return true;
+  return !sending && localStorage.getItem(ONBOARDED_KEY) !== '1';
+}
+
+export function App() {
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [streaming, setStreaming] = useState('');
+  /** Chats with a turn in progress. A chat keeps running while you look at another one. */
+  const [runningIds, setRunningIds] = useState<ReadonlySet<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [settings, setSettings] = useState<PublicSettings | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
+  const [customizing, setCustomizing] = useState<'chat' | 'profile' | null>(null);
+  /** Helper runs in the open chat, by delegate call id. Cleared when switching chats; finished runs are read from the saved result. */
+  const [delegations, setDelegations] = useState<Record<string, LiveDelegation>>({});
+  const [keySetup, setKeySetup] = useState<'welcome' | 'missing' | 'rejected' | null>(null);
+  const [appInfo, setAppInfo] = useState({ platform: 'linux', userName: 'You' });
+  const activeRef = useRef<string | null>(null);
+  activeRef.current = activeId;
+
+  const setRunning = useCallback((id: string, running: boolean) => {
+    setRunningIds((current) => {
+      const next = new Set(current);
+      if (running) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  const refreshList = useCallback(async () => {
+    setConversations(await window.agent.listConversations());
+  }, []);
+
+  const openConversation = useCallback(async (id: string) => {
+    const conversation = await window.agent.getConversation(id);
+    setActiveId(id);
+    setMessages(conversation?.messages ?? []);
+    setDelegations({});
+    setStreaming('');
+    setError(null);
+  }, []);
+
+  const newChat = useCallback(async () => {
+    const conversation = await window.agent.createConversation();
+    await refreshList();
+    await openConversation(conversation.id);
+  }, [openConversation, refreshList]);
+
+  // Initial load. The ref keeps React StrictMode's double effect run from creating two chats.
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    void (async () => {
+      setAppInfo(await window.agent.getAppInfo());
+      const loadedSettings = await window.agent.getSettings();
+      setSettings(loadedSettings);
+      if (needsKey(loadedSettings)) setKeySetup('welcome');
+      const list = await window.agent.listConversations();
+      setConversations(list);
+      if (list.length) await openConversation(list[0].id);
+      else await newChat();
+    })();
+  }, [newChat, openConversation]);
+
+  // Agent events stream in while a turn runs.
+  useEffect(() => {
+    return window.agent.onEvent((event: AgentEvent) => {
+      if (event.type === 'done') {
+        setRunning(event.conversationId, false);
+        void refreshList();
+      }
+      if (event.type === 'conversation') {
+        setConversations((list) => list.map((item) => (item.id === event.summary.id ? event.summary : item)));
+        return;
+      }
+      if (event.conversationId !== activeRef.current) return;
+      switch (event.type) {
+        case 'text':
+          setStreaming((current) => current + event.delta);
+          break;
+        case 'message':
+          setMessages((current) => (current.some((message) => message.id === event.message.id) ? current : [...current, event.message]));
+          if (event.message.role === 'assistant') setStreaming('');
+          break;
+        case 'delegation-start':
+          setDelegations((current) => ({
+            ...current,
+            [event.callId]: { bot: event.bot, task: event.task, status: 'running', messages: [], streaming: '' },
+          }));
+          break;
+        case 'delegation-event':
+          setDelegations((current) => {
+            const run = current[event.callId];
+            if (!run) return current;
+            const next =
+              event.event.type === 'text'
+                ? { ...run, streaming: run.streaming + event.event.delta }
+                : {
+                    ...run,
+                    streaming: event.event.message.role === 'assistant' ? '' : run.streaming,
+                    messages: [...run.messages, event.event.message],
+                  };
+            return { ...current, [event.callId]: next };
+          });
+          break;
+        case 'delegation-end':
+          setDelegations((current) =>
+            current[event.callId]
+              ? { ...current, [event.callId]: { ...current[event.callId], status: event.status, streaming: '', answer: event.answer } }
+              : current,
+          );
+          break;
+        case 'error':
+          // Stopping a reply is not a failure worth a card.
+          if (describeError(event.error).kind !== 'stopped') setError(event.error);
+          break;
+        case 'done':
+          setStreaming('');
+          break;
+      }
+    });
+  }, [refreshList, setRunning]);
+
+  useEffect(() => window.agent.onApprovalRequest((request) => setApprovals((queue) => [...queue, request])), []);
+
+  const answerApproval = async (decision: ApprovalDecision) => {
+    const [current, ...rest] = approvals;
+    if (!current) return;
+    setApprovals(rest);
+    await window.agent.respondToApproval(current.id, decision);
+  };
+
+  const sendMessage = async (text: string) => {
+    if (!activeId) return;
+    if (settings && needsKey(settings, true)) {
+      // Keep the message in the box and ask for a key instead of sending a request that will fail.
+      setDraft(text);
+      setKeySetup('missing');
+      return;
+    }
+    setDraft('');
+    setError(null);
+    setRunning(activeId, true);
+    // The user's message comes back from the main process as an agent event, so it is not added here.
+    try {
+      await window.agent.sendMessage(activeId, text);
+    } catch (sendError) {
+      setRunning(activeId, false);
+      setError(sendError instanceof Error ? sendError.message : String(sendError));
+    }
+  };
+
+  const retry = () => {
+    const lastUser = [...messages].reverse().find((message) => message.role === 'user');
+    if (lastUser) void sendMessage(lastUser.content);
+    else setError(null);
+  };
+
+  const voice = useVoice(
+    (text) => setDraft((current) => (current ? `${current} ${text}` : text)),
+    (message) => setError(message),
+  );
+
+  const saveSettings = async (update: SettingsUpdate) => {
+    setSettings(await window.agent.updateSettings(update));
+  };
+
+  const pickWorkspace = async () => {
+    const picked = await window.agent.pickWorkspace();
+    if (picked) await saveSettings({ workspace: picked });
+  };
+
+  const deleteConversation = async (id: string) => {
+    await window.agent.deleteConversation(id);
+    await refreshList();
+    if (id === activeId) {
+      const list = await window.agent.listConversations();
+      if (list.length) await openConversation(list[0].id);
+      else await newChat();
+    }
+  };
+
+  const active = conversations.find((conversation) => conversation.id === activeId);
+  const title = active?.title ?? 'New chat';
+  const running = activeId ? runningIds.has(activeId) : false;
+  const profile = settings?.profile;
+  const userName = profile?.name || appInfo.userName;
+
+  const updateChat = async (patch: ConversationPatch) => {
+    if (!activeId) return;
+    const updated = await window.agent.updateConversation(activeId, patch);
+    if (updated) setConversations((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+  };
+
+  const customizeTarget: CustomizeTarget | null =
+    customizing === 'chat' && active
+      ? {
+          kind: 'chat',
+          seed: active.id,
+          name: active.titleLocked ? active.title : '',
+          namePlaceholder: active.title,
+          avatar: active.avatar,
+          identity: active.identity,
+        }
+      : customizing === 'profile'
+        ? { kind: 'profile', seed: 'user', name: profile?.name ?? '', namePlaceholder: appInfo.userName, avatar: profile?.avatar }
+        : null;
+
+  return (
+    <div className={`app platform-${appInfo.platform} ${customizeTarget ? 'with-panel' : ''}`}>
+      <Sidebar
+        conversations={conversations}
+        activeId={activeId}
+        runningIds={runningIds}
+        userName={userName}
+        userAvatar={profile?.avatar}
+        onOpenProfile={() => setCustomizing((current) => (current === 'profile' ? null : 'profile'))}
+        onSelect={(id) => void openConversation(id)}
+        onNew={() => void newChat()}
+        onDelete={(id) => void deleteConversation(id)}
+        onOpenSettings={() => setShowSettings(true)}
+      />
+      <main className="main">
+        <TopBar
+          conversationId={activeId}
+          title={title}
+          avatar={active?.avatar}
+          running={running}
+          onCustomize={() => setCustomizing((current) => (current === 'chat' ? null : 'chat'))}
+          model={settings?.provider.model ?? ''}
+          mode={settings?.permissions.mode ?? 'ask'}
+          showWindowControls={appInfo.platform !== 'darwin' && !customizeTarget}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+        <ChatView
+          conversationId={activeId}
+          title={title}
+          messages={messages}
+          streaming={streaming}
+          running={running}
+          error={error}
+          userName={userName}
+          chatAvatar={active?.avatar}
+          userAvatar={profile?.avatar}
+          onRetry={retry}
+          onUndo={(patch) => void updateChat(patch)}
+          delegations={delegations}
+          onFixKey={() => setKeySetup(error && describeError(error).kind === 'auth' ? 'rejected' : 'missing')}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+        <Composer
+          value={draft}
+          placeholder={title === 'New chat' ? 'Message Agent Desk' : `Message ${title}`}
+          running={running}
+          recording={voice.recording}
+          transcribing={voice.busy}
+          onChange={setDraft}
+          onSend={(text) => void sendMessage(text)}
+          onStop={() => activeId && void window.agent.stopGeneration(activeId)}
+          onToggleVoice={voice.toggle}
+          workspace={settings?.workspace ?? ''}
+          onPickWorkspace={() => void pickWorkspace()}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+      </main>
+      {customizeTarget && (
+        <CustomizePanel
+          target={customizeTarget}
+          onRename={(name) =>
+            void (customizeTarget.kind === 'chat' ? updateChat({ title: name }) : saveSettings({ profile: { name } }))
+          }
+          onChangeAvatar={(avatar) =>
+            void (customizeTarget.kind === 'chat' ? updateChat({ avatar }) : saveSettings({ profile: { avatar } }))
+          }
+          onChangeIdentity={(identity) => void updateChat({ identity })}
+          onClose={() => setCustomizing(null)}
+          showWindowControls={appInfo.platform !== 'darwin'}
+        />
+      )}
+
+      {approvals[0] && (
+        <ApprovalDialog request={approvals[0]} pendingCount={approvals.length} onAnswer={(decision) => void answerApproval(decision)} />
+      )}
+      {keySetup && settings && (
+        <KeySetupDialog
+          settings={settings}
+          reason={keySetup}
+          onSave={async (update) => {
+            await saveSettings(update);
+            setError(null);
+          }}
+          onClose={() => {
+            localStorage.setItem(ONBOARDED_KEY, '1');
+            setKeySetup(null);
+          }}
+        />
+      )}
+      {showSettings && settings && <SettingsDialog settings={settings} onSave={saveSettings} onClose={() => setShowSettings(false)} />}
+    </div>
+  );
+}
