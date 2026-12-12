@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ProviderPreset } from '../../main/providers/registry';
 import { AUTO_REVIEW_LABELS, AUTO_REVIEW_TOOLS, MAX_AUTO_REVIEW_RULES, type AutoReviewRule, type AutoReviewTool } from '../../shared/autoReview';
 import type { Appearance, PermissionMode, PublicSettings, SettingsUpdate, UsageSummary, UsageTotals, VaultEntry } from '../../shared/types';
 import { HELPER_BOTS } from '../../shared/bots';
+import { isSelectOpen, Select } from './Select';
+import { Switch } from './Switch';
 import { MAX_VAULT_ENTRIES, MAX_VAULT_VALUE } from '../../shared/vault';
 
 export type SettingsPane = 'general' | 'auto-review' | 'vault' | 'usage' | 'model';
@@ -31,9 +33,11 @@ export function SettingsWindow({ settings, initialPane = 'general', onSave, onCl
   const [rules, setRules] = useState<AutoReviewRule[]>(settings.autoReview);
   const [delegation, setDelegation] = useState(settings.delegation);
   const [restartNeeded, setRestartNeeded] = useState(false);
+  const pickerWasOpen = useRef(false);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    // A dropdown that handled Escape marks the event; only close the window when nothing else did.
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && !event.defaultPrevented && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -57,7 +61,17 @@ export function SettingsWindow({ settings, initialPane = 'general', onSave, onCl
   const current = PANES.find((item) => item.id === pane)!;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        // A click that only dismisses an open dropdown must not also close the window.
+        if (event.target === event.currentTarget) pickerWasOpen.current = isSelectOpen();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !pickerWasOpen.current) onClose();
+        pickerWasOpen.current = false;
+      }}
+    >
       <div className="modal settings-window" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(event) => event.stopPropagation()}>
         <nav className="settings-nav" aria-label="Settings panes">
           <h2 id="settings-title">Settings</h2>
@@ -143,43 +157,49 @@ function GeneralPane({
 
   return (
     <div className="settings-section">
-      <label className="side-field">
-        <span>Appearance</span>
-        <select value={general.appearance} onChange={(event) => onChange({ appearance: event.target.value as Appearance })}>
-          <option value="system">Follow system</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
+      <div className="settings-field">
+        <span className="settings-field-label">Appearance</span>
+        <Select<Appearance>
+          aria-label="Appearance"
+          value={general.appearance}
+          onChange={(appearance) => onChange({ appearance })}
+          options={[
+            { value: 'system', label: 'Follow system' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+        />
+      </div>
 
-      <label className="check-row">
-        <input type="checkbox" checked={general.spellcheck} onChange={(event) => onChange({ spellcheck: event.target.checked })} />
-        <span>
-          Check spelling while typing
-          <span className="muted small">Underlines misspelled words in the message box and fields.</span>
-        </span>
-      </label>
+      <SettingRow
+        title="Check spelling while typing"
+        hint="Underlines misspelled words in the message box and fields."
+        label="Check spelling while typing"
+        checked={general.spellcheck}
+        onChange={(spellcheck) => onChange({ spellcheck })}
+      />
 
-      <label className="side-field">
-        <span>Microphone</span>
-        <select value={general.microphoneId ?? ''} onChange={(event) => onChange({ microphoneId: event.target.value || undefined })}>
-          <option value="">System default</option>
-          {microphones.map((device, index) => (
-            <option key={device.deviceId} value={device.deviceId}>
-              {device.label || `Microphone ${index + 1}`}
-            </option>
-          ))}
-        </select>
-        <small>Used for push-to-talk. If the chosen microphone is unplugged, the system default is used.</small>
-      </label>
+      <div className="settings-field">
+        <span className="settings-field-label">Microphone</span>
+        <Select<string>
+          aria-label="Microphone"
+          value={general.microphoneId ?? ''}
+          onChange={(value) => onChange({ microphoneId: value || undefined })}
+          options={[
+            { value: '', label: 'System default' },
+            ...microphones.map((device, index) => ({ value: device.deviceId, label: device.label || `Microphone ${index + 1}` })),
+          ]}
+        />
+        <span className="settings-field-hint">Used for push-to-talk. If the chosen microphone is unplugged, the system default is used.</span>
+      </div>
 
-      <label className="check-row">
-        <input type="checkbox" checked={general.hardwareAcceleration} onChange={(event) => onChange({ hardwareAcceleration: event.target.checked })} />
-        <span>
-          Use hardware acceleration
-          <span className="muted small">Lets the graphics card draw the window. Turn it off if the window flickers or stays blank. Takes effect after a restart.</span>
-        </span>
-      </label>
+      <SettingRow
+        title="Use hardware acceleration"
+        hint="Lets the graphics card draw the window. Turn it off if the window flickers or stays blank. Takes effect after a restart."
+        label="Use hardware acceleration"
+        checked={general.hardwareAcceleration}
+        onChange={(hardwareAcceleration) => onChange({ hardwareAcceleration })}
+      />
       {restartNeeded && (
         <div className="restart-note">
           <span>Restart Agent Desk to apply the graphics setting.</span>
@@ -187,13 +207,13 @@ function GeneralPane({
         </div>
       )}
 
-      <label className="check-row">
-        <input type="checkbox" checked={delegation} onChange={(event) => onDelegation(event.target.checked)} />
-        <span>
-          Let the agent use helper bots
-          <span className="muted small"> {Object.values(HELPER_BOTS).map((bot) => bot.name).join(', ')} work on subtasks. Their actions still ask for approval.</span>
-        </span>
-      </label>
+      <SettingRow
+        title="Let the agent use helper bots"
+        hint={`${Object.values(HELPER_BOTS).map((bot) => bot.name).join(', ')} work on subtasks. Their actions still ask for approval.`}
+        label="Let the agent use helper bots"
+        checked={delegation}
+        onChange={onDelegation}
+      />
     </div>
   );
 }
@@ -213,23 +233,27 @@ function AutoReviewPane({ rules, onChange }: { rules: AutoReviewRule[]; onChange
       <ul className="rule-list">
         {rules.map((rule, index) => (
           <li key={rule.id} className="rule-row">
-            <select value={rule.tool} onChange={(event) => update(index, { tool: event.target.value as AutoReviewTool })} aria-label="Action">
-              {AUTO_REVIEW_TOOLS.map((tool) => (
-                <option key={tool} value={tool}>
-                  {AUTO_REVIEW_LABELS[tool]}
-                </option>
-              ))}
-            </select>
+            <Select<AutoReviewTool>
+              aria-label="Action"
+              value={rule.tool}
+              onChange={(tool) => update(index, { tool })}
+              options={AUTO_REVIEW_TOOLS.map((tool) => ({ value: tool, label: AUTO_REVIEW_LABELS[tool] }))}
+            />
             <input
               value={rule.pattern}
               aria-label="Match"
               placeholder={rule.tool === 'run_command' ? 'program, e.g. npm' : 'path, e.g. docs/*'}
               onChange={(event) => update(index, { pattern: event.target.value })}
             />
-            <select value={rule.action} onChange={(event) => update(index, { action: event.target.value as AutoReviewRule['action'] })} aria-label="Decision">
-              <option value="allow">Always allow</option>
-              <option value="ask">Ask first</option>
-            </select>
+            <Select<AutoReviewRule['action']>
+              aria-label="Decision"
+              value={rule.action}
+              onChange={(action) => update(index, { action })}
+              options={[
+                { value: 'allow', label: 'Always allow' },
+                { value: 'ask', label: 'Ask first' },
+              ]}
+            />
             <button className="circle-button small" title="Remove rule" aria-label="Remove rule" onClick={() => onChange(rules.filter((_, position) => position !== index))}>
               ×
             </button>
@@ -476,13 +500,12 @@ function ModelPane({ settings, onSave, onClose }: { settings: PublicSettings; on
     >
       <label className="side-field">
         <span>Provider</span>
-        <select value={providerId} onChange={(event) => applyPreset(event.target.value)}>
-          {presets.map((preset) => (
-            <option key={preset.id} value={preset.id}>
-              {preset.label}
-            </option>
-          ))}
-        </select>
+        <Select<ProviderPreset['id']>
+          aria-label="Provider"
+          value={providerId}
+          onChange={applyPreset}
+          options={presets.map((preset) => ({ value: preset.id, label: preset.label }))}
+        />
       </label>
       <label className="side-field">
         <span>Base URL</span>
@@ -520,11 +543,16 @@ function ModelPane({ settings, onSave, onClose }: { settings: PublicSettings; on
       </label>
       <label className="side-field">
         <span>Permission mode</span>
-        <select value={mode} onChange={(event) => setMode(event.target.value as PermissionMode)}>
-          <option value="ask">Ask before every file write and command</option>
-          <option value="auto-edit">Auto-approve file writes in the workspace; ask for commands</option>
-          <option value="read-only">Read-only: never write files or run commands</option>
-        </select>
+        <Select<PermissionMode>
+          aria-label="Permission mode"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'ask', label: 'Ask before every file write and command' },
+            { value: 'auto-edit', label: 'Auto-approve file writes in the workspace; ask for commands' },
+            { value: 'read-only', label: 'Read-only: never write files or run commands' },
+          ]}
+        />
       </label>
       <label className="side-field">
         <span>
@@ -542,5 +570,18 @@ function ModelPane({ settings, onSave, onClose }: { settings: PublicSettings; on
         <button type="submit" className="pill-button primary" disabled={saving}>Save</button>
       </div>
     </form>
+  );
+}
+
+/** A setting with a title, a short explanation and a switch on the right. */
+function SettingRow({ title, hint, label, checked, onChange }: { title: string; hint: string; label: string; checked: boolean; onChange(value: boolean): void }) {
+  return (
+    <div className="setting-row">
+      <div className="setting-row-text">
+        <span className="setting-row-title">{title}</span>
+        <span className="settings-field-hint">{hint}</span>
+      </div>
+      <Switch checked={checked} onChange={onChange} aria-label={label} />
+    </div>
   );
 }

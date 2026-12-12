@@ -49,3 +49,7 @@ export const TrashIcon = ({ size = 15 }: IconProps) => (
 export const ChevronIcon = ({ size = 14 }: IconProps) => (
   <svg {...base(size)}><path d="m9 6 6 6-6 6" /></svg>
 );
+
+export const CaretDownIcon = ({ size = 14 }: IconProps) => (
+  <svg {...base(size)} strokeWidth={2}><path d="m6 9 6 6 6-6" /></svg>
+);
