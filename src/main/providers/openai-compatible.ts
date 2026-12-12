@@ -8,6 +8,7 @@ interface OpenAIToolCallDelta {
 }
 
 interface OpenAIChunk {
+  usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
   choices?: Array<{
     delta?: { content?: string | null; tool_calls?: OpenAIToolCallDelta[] };
     finish_reason?: string | null;
@@ -51,27 +52,32 @@ export class OpenAICompatibleProvider implements ModelProvider {
   ) {}
 
   async *stream(request: StreamRequest): AsyncGenerator<StreamEvent> {
-    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST',
-      signal: request.signal,
-      headers: {
-        'content-type': 'application/json',
-        ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        model: request.model,
-        stream: true,
-        messages: toOpenAIMessages(request.system, request.messages),
-        ...(request.tools.length
-          ? {
-              tools: request.tools.map((tool) => ({
-                type: 'function',
-                function: { name: tool.name, description: tool.description, parameters: tool.parameters },
-              })),
-            }
-          : {}),
-      }),
-    });
+    const send = (includeUsage: boolean) =>
+      fetch(`${this.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        signal: request.signal,
+        headers: {
+          'content-type': 'application/json',
+          ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}),
+        },
+        body: JSON.stringify({
+          model: request.model,
+          stream: true,
+          // Ask for token counts in the last chunk. Some servers reject the option, so it is retried without.
+          ...(includeUsage ? { stream_options: { include_usage: true } } : {}),
+          messages: toOpenAIMessages(request.system, request.messages),
+          ...(request.tools.length
+            ? {
+                tools: request.tools.map((tool) => ({
+                  type: 'function',
+                  function: { name: tool.name, description: tool.description, parameters: tool.parameters },
+                })),
+              }
+            : {}),
+        }),
+      });
+    let response = await send(true);
+    if (response.status === 400 && /stream_options/i.test(await response.clone().text())) response = await send(false);
     if (!response.ok || !response.body) {
       throw new ProviderError(`Model request failed (${response.status}): ${await response.text()}`, response.status);
     }
@@ -80,6 +86,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     for await (const data of readSse(response.body)) {
       if (data === '[DONE]') break;
       const chunk = JSON.parse(data) as OpenAIChunk;
+      if (chunk.usage) yield { type: 'usage', input: chunk.usage.prompt_tokens ?? 0, output: chunk.usage.completion_tokens ?? 0 };
       const choice = chunk.choices?.[0];
       if (!choice) continue;
       if (choice.delta?.content) yield { type: 'text', delta: choice.delta.content };

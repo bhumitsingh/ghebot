@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { ruleFor, type AutoReviewRule } from '../../shared/autoReview';
 import type { PermissionMode } from '../../shared/types';
 
 /** Programs that are never run, whatever the user's settings. */
@@ -68,6 +70,10 @@ export interface PolicyOptions {
   readOnlyCommands?: boolean;
   /** The history holds file, page or command output, which could be trying to steer the agent. */
   untrustedContentSeen?: boolean;
+  /** The user's Auto-review rules. Only decide whether to ask; they never override refusals. */
+  rules?: AutoReviewRule[];
+  /** The workspace folder, used to turn a file path into the form rules are written in. */
+  workspace?: string;
 }
 
 /**
@@ -96,6 +102,9 @@ export function decide(
       const readOnly = isReadOnlyCommand(command);
       return readOnly.ok ? { action: 'run' } : { action: 'refuse', reason: `Only read-only commands are allowed for this agent: ${readOnly.reason}` };
     }
+    const reviewed = ruleFor(options.rules ?? [], 'run_command', { programs: verdict.programs });
+    if (reviewed === 'allow') return { action: 'run' };
+    if (reviewed === 'ask') return askFor(verdict.programs[0] ?? 'this', options.agent);
     // A chat grant covers one program. A command qualifies only if every program in it is granted.
     const prefix = options.agent ? `${options.agent}:` : '';
     const keys = verdict.programs.map((program) => `${prefix}run_command:${program}`);
@@ -115,10 +124,30 @@ export function decide(
     return { action: 'ask', grantKey: tool, scopeLabel: 'identity changes' };
   }
 
+  if (tool === 'write_file') {
+    const reviewed = ruleFor(options.rules ?? [], 'write_file', { path: workspaceRelative(options.workspace, args.path) });
+    if (reviewed === 'allow') return { action: 'run' };
+    if (reviewed === 'ask') return { action: 'ask', grantKey: tool, scopeLabel: 'this file' };
+  }
+
   // File-write grants are shared by every agent in the chat (spec decision D6).
   if (tool === 'write_file' && mode === 'auto-edit') return { action: 'run' };
   if (grants.has(tool)) return { action: 'run' };
   return { action: 'ask', grantKey: tool, scopeLabel: tool === 'write_file' ? 'all file writes' : `all ${tool} calls` };
+}
+
+/** A path as the Auto-review rules write it: relative, with forward slashes. Unknown inputs give undefined. */
+function workspaceRelative(workspace: string | undefined, requested: unknown): string | undefined {
+  if (typeof requested !== 'string' || !requested.trim()) return undefined;
+  const normalised = requested.split('\\').join('/').replace(/^\.\//, '');
+  if (!workspace) return normalised;
+  const relative = path.relative(path.resolve(workspace), path.resolve(workspace, normalised)).split(path.sep).join('/');
+  return relative.startsWith('..') || path.isAbsolute(relative) ? undefined : relative;
+}
+
+function askFor(program: string, agent: string | undefined): PolicyDecision {
+  const prefix = agent ? `${agent}:` : '';
+  return { action: 'ask', grantKey: `${prefix}run_command:${program}`, scopeLabel: `the ${program} command` };
 }
 
 // ---------- Read-only command check ----------

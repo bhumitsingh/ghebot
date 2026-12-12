@@ -1,5 +1,5 @@
 import type { DelegationRecord } from '../shared/bots';
-import type { AgentEvent, AppSettings, ApprovalDecision, ChatMessage, Conversation, ConversationPatch, ToolCall } from '../shared/types';
+import type { AgentEvent, AppSettings, ApprovalDecision, ChatMessage, Conversation, ConversationPatch, TokenUsage, ToolCall } from '../shared/types';
 import type { ModelProvider, ToolSpec } from './providers/types';
 import { decide, type PolicyOptions } from './tools/policy';
 import type { AgentTool, ApprovalPrompt, ExecFn, ToolContext } from './tools/types';
@@ -70,6 +70,7 @@ export async function runLoop(options: LoopOptions, deps: TurnDeps, signal: Abor
     if (signal.aborted) return { status: 'stopped', text: lastText };
 
     let text = '';
+    let usage: TokenUsage | undefined;
     const toolCalls: ToolCall[] = [];
     for await (const event of deps.provider.stream({
       model: deps.settings.provider.model,
@@ -83,6 +84,8 @@ export async function runLoop(options: LoopOptions, deps: TurnDeps, signal: Abor
         onText(event.delta);
       } else if (event.type === 'tool_call') {
         toolCalls.push(event.call);
+      } else if (event.type === 'usage') {
+        usage = { input: event.input, output: event.output };
       }
     }
 
@@ -91,6 +94,7 @@ export async function runLoop(options: LoopOptions, deps: TurnDeps, signal: Abor
       role: 'assistant',
       content: text,
       ...(toolCalls.length ? { toolCalls } : {}),
+      ...(usage ? { usage } : {}),
     };
     messages.push(assistant);
     onMessage(assistant);
@@ -162,7 +166,11 @@ export async function executeToolCall(
   try {
     const ctx: ToolContext = { workspace: deps.settings.workspace, signal, exec: deps.exec, callId: call.id };
     const { mode, denylist } = deps.settings.permissions;
-    const decision = decide(call.name, call.args, mode, denylist, deps.grants, tool.requiresApproval, deps.policy);
+    const decision = decide(call.name, call.args, mode, denylist, deps.grants, tool.requiresApproval, {
+      ...deps.policy,
+      rules: deps.settings.autoReview,
+      workspace: deps.settings.workspace,
+    });
 
     if (decision.action === 'refuse') return { content: decision.reason, isError: true };
     if (decision.action === 'ask') {

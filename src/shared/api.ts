@@ -7,6 +7,8 @@ import type {
   ConversationSummary,
   PublicSettings,
   SettingsUpdate,
+  UsageSummary,
+  VaultEntry,
   WindowAction,
 } from './types';
 import type { ConnectionResult, ProviderPreset } from '../main/providers/registry';
@@ -23,6 +25,11 @@ export interface AgentApi {
   getSettings(): Promise<PublicSettings>;
   updateSettings(update: SettingsUpdate): Promise<PublicSettings>;
   getProviderPresets(): Promise<ProviderPreset[]>;
+  listVault(): Promise<VaultEntry[]>;
+  saveVaultEntry(input: { id?: string; name: string; value: string }): Promise<VaultEntry>;
+  deleteVaultEntry(id: string): Promise<void>;
+  getUsage(): Promise<UsageSummary>;
+  restartApp(): Promise<void>;
   /** Checks a key against a provider without saving it. */
   testConnection(candidate: { providerId: string; baseUrl?: string; apiKey?: string }): Promise<ConnectionResult>;
   pickWorkspace(): Promise<string | null>;

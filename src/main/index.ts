@@ -1,6 +1,9 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, shell, type OpenDialogOptions } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell, type OpenDialogOptions } from 'electron';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { VaultStore } from './vault';
+import { summarizeUsage } from './usage';
 import { runTurn, type TurnDeps } from './agent';
 import { ExecHost } from './exec-host';
 import { ConversationStore, SettingsStore } from './store';
@@ -19,10 +22,26 @@ import type { AgentEvent, ApprovalDecision, ApprovalRequest, ChatMessage, Conver
  */
 app.setPath('userData', path.join(app.getPath('appData'), 'agent-desk'));
 
+/**
+ * Hardware acceleration has to be decided before the app starts, so it is read from the
+ * settings file directly. Changing it in Settings asks for a restart.
+ */
+if (readHardwareAcceleration() === false) app.disableHardwareAcceleration();
+
+function readHardwareAcceleration(): boolean | undefined {
+  try {
+    const stored = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8')) as { general?: { hardwareAcceleration?: unknown } };
+    return typeof stored.general?.hardwareAcceleration === 'boolean' ? stored.general.hardwareAcceleration : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const VOICE_SHORTCUT = 'CommandOrControl+Shift+Space';
 
 const settings = new SettingsStore();
 const conversations = new ConversationStore();
+const vault = new VaultStore();
 const runs = new Map<string, AbortController>();
 const pendingApprovals = new Map<string, (decision: ApprovalDecision) => void>();
 /** "Allow for this chat" grants, per conversation. Kept in memory only: a restart asks again. */
@@ -113,7 +132,19 @@ function registerIpc(): void {
   ipcMain.handle('chat:stop', (_event, conversationId: string) => runs.get(conversationId)?.abort());
 
   ipcMain.handle('settings:get', async () => settings.toPublic(await settings.load()));
-  ipcMain.handle('settings:update', (_event, update: SettingsUpdate) => settings.update(update));
+  ipcMain.handle('settings:update', async (_event, update: SettingsUpdate) => {
+    const saved = await settings.update(update);
+    await applyGeneral(saved.general);
+    return saved;
+  });
+  ipcMain.handle('vault:list', () => vault.list());
+  ipcMain.handle('vault:save', (_event, input: { id?: string; name: unknown; value: unknown }) => vault.save(input ?? { name: '', value: '' }));
+  ipcMain.handle('vault:delete', (_event, id: string) => vault.remove(String(id)));
+  ipcMain.handle('usage:get', async () => summarizeUsage(await conversations.everything()));
+  ipcMain.handle('app:restart', () => {
+    app.relaunch();
+    app.exit(0);
+  });
   ipcMain.handle('providers:presets', () => PROVIDER_PRESETS);
   ipcMain.handle('providers:test', async (_event, candidate: { providerId?: unknown; baseUrl?: unknown; apiKey?: unknown }) => {
     const preset = PROVIDER_PRESETS.find((item) => item.id === candidate?.providerId);
@@ -191,9 +222,15 @@ function createWindow(): void {
   });
 }
 
-app.whenReady().then(() => {
+/** Applies the settings that take effect while the app runs. */
+async function applyGeneral(general: { spellcheck: boolean }): Promise<void> {
+  session.defaultSession.setSpellCheckerEnabled(general.spellcheck);
+}
+
+app.whenReady().then(async () => {
   registerIpc();
   createWindow();
+  await applyGeneral((await settings.load()).general);
   // Push-to-talk: the renderer starts or stops recording when this fires.
   globalShortcut.register(VOICE_SHORTCUT, () => send('voice:toggle', null));
   app.on('activate', () => {

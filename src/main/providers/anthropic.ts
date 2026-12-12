@@ -77,14 +77,22 @@ export class AnthropicProvider implements ModelProvider {
 
     // Tool input streams as JSON fragments keyed by content-block index.
     const toolBlocks = new Map<number, { id: string; name: string; json: string }>();
+    // Input tokens arrive with message_start, output tokens with message_delta.
+    let inputTokens = 0;
     for await (const data of readSse(response.body)) {
       const event = JSON.parse(data) as {
         type: string;
         index?: number;
+        message?: { usage?: { input_tokens?: number } };
+        usage?: { output_tokens?: number };
         content_block?: { type: string; id?: string; name?: string };
         delta?: { type: string; text?: string; partial_json?: string };
       };
-      if (event.type === 'content_block_start' && event.content_block?.type === 'tool_use' && event.index !== undefined) {
+      if (event.type === 'message_start') {
+        inputTokens = event.message?.usage?.input_tokens ?? 0;
+      } else if (event.type === 'message_delta' && event.usage) {
+        yield { type: 'usage', input: inputTokens, output: event.usage.output_tokens ?? 0 };
+      } else if (event.type === 'content_block_start' && event.content_block?.type === 'tool_use' && event.index !== undefined) {
         toolBlocks.set(event.index, {
           id: event.content_block.id ?? '',
           name: event.content_block.name ?? '',

@@ -1,7 +1,10 @@
-import { app, safeStorage } from 'electron';
+import { app } from 'electron';
+import { decrypt, encrypt } from './secrets';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
+  type Appearance,
+  type GeneralSettings,
   DEFAULT_NIM_MODEL,
   NIM_BASE_URL,
   RETIRED_NIM_MODELS,
@@ -16,6 +19,7 @@ import {
 } from '../shared/types';
 import { cleanAvatar, cleanName } from '../shared/avatar';
 import { cleanIdentity } from '../shared/identity';
+import { cleanRules, type AutoReviewRule } from '../shared/autoReview';
 import { previewOf } from '../shared/preview';
 
 interface StoredSettings {
@@ -28,18 +32,35 @@ interface StoredSettings {
   profile?: UserProfile;
   /** Absent in settings files written before helper bots existed; treated as on. */
   delegation?: boolean;
+  general?: Partial<GeneralSettings>;
+  autoReview?: AutoReviewRule[];
 }
+
+const DEFAULT_GENERAL: GeneralSettings = { appearance: 'system', spellcheck: true, hardwareAcceleration: true };
+
+/** Keeps only valid values, so a hand-edited or older settings file still loads. */
+export function cleanGeneral(value: Partial<GeneralSettings> | undefined): GeneralSettings {
+  const general = { ...DEFAULT_GENERAL, ...(value ?? {}) };
+  return {
+    appearance: APPEARANCES.includes(general.appearance) ? general.appearance : DEFAULT_GENERAL.appearance,
+    spellcheck: typeof general.spellcheck === 'boolean' ? general.spellcheck : DEFAULT_GENERAL.spellcheck,
+    hardwareAcceleration: typeof general.hardwareAcceleration === 'boolean' ? general.hardwareAcceleration : DEFAULT_GENERAL.hardwareAcceleration,
+    ...(typeof general.microphoneId === 'string' && general.microphoneId ? { microphoneId: general.microphoneId.slice(0, 300) } : {}),
+  };
+}
+
+const APPEARANCES: Appearance[] = ['system', 'light', 'dark'];
 
 const DEFAULT_PERMISSIONS: PermissionSettings = { mode: 'ask', denylist: [] };
 
 const DEFAULT_SYSTEM_PROMPT =
   'You are a careful desktop assistant. Use the tools when they help. Explain what you are about to do before running a command or writing a file.';
 
-function userDataFile(name: string): string {
+export function userDataFile(name: string): string {
   return path.join(app.getPath('userData'), name);
 }
 
-async function readJson<T>(file: string, fallback: T): Promise<T> {
+export async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
     return JSON.parse(await fs.readFile(file, 'utf8')) as T;
   } catch {
@@ -50,7 +71,7 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 /** Writes to the same file run one at a time, so overlapping saves cannot interleave. */
 const writeQueues = new Map<string, Promise<void>>();
 
-function writeJsonAtomic(file: string, data: unknown): Promise<void> {
+export function writeJsonAtomic(file: string, data: unknown): Promise<void> {
   const body = JSON.stringify(data, null, 2);
   const previous = writeQueues.get(file) ?? Promise.resolve();
   const next = previous
@@ -88,6 +109,8 @@ export class SettingsStore {
       ...stored,
       permissions: { ...DEFAULT_PERMISSIONS, ...stored.permissions },
       delegation: stored.delegation ?? true,
+      general: cleanGeneral(stored.general),
+      autoReview: cleanRules(stored.autoReview),
       profile: { name: cleanName(stored.profile?.name), avatar: cleanAvatar(stored.profile?.avatar) },
       provider: {
         ...provider,
@@ -107,6 +130,8 @@ export class SettingsStore {
       workspace: update.workspace ?? current.workspace,
       systemPrompt: update.systemPrompt ?? current.systemPrompt,
       delegation: typeof update.delegation === 'boolean' ? update.delegation : current.delegation,
+      general: update.general ? cleanGeneral({ ...current.general, ...update.general }) : current.general,
+      autoReview: update.autoReview ? cleanRules(update.autoReview) : current.autoReview,
       permissions: { ...current.permissions, ...(update.permissions ?? {}) },
       profile: applyProfile(current.profile, update.profile),
       provider: { ...current.provider, ...providerUpdate },
@@ -129,6 +154,8 @@ export class SettingsStore {
       workspace: settings.workspace,
       systemPrompt: settings.systemPrompt,
       delegation: settings.delegation,
+      general: settings.general,
+      autoReview: settings.autoReview,
       permissions: settings.permissions,
       profile: settings.profile,
       provider: { ...provider, hasApiKey: Boolean(apiKey) },
@@ -162,17 +189,6 @@ function summaryOf({ id, title, updatedAt, messages, avatar, titleLocked, identi
   };
 }
 
-function encrypt(value: string): string {
-  return safeStorage.isEncryptionAvailable()
-    ? `enc:${safeStorage.encryptString(value).toString('base64')}`
-    : `plain:${Buffer.from(value, 'utf8').toString('base64')}`;
-}
-
-function decrypt(value: string): string {
-  if (value.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(value.slice(4), 'base64'));
-  return Buffer.from(value.slice(6), 'base64').toString('utf8');
-}
-
 /** Conversations are kept in one JSON file. Fine for a personal desktop app; swap for SQLite if they grow large. */
 export class ConversationStore {
   private readonly file = userDataFile('conversations.json');
@@ -185,6 +201,11 @@ export class ConversationStore {
 
   private async persist(): Promise<void> {
     await writeJsonAtomic(this.file, await this.all());
+  }
+
+  /** Every saved chat, with messages. Used for the usage pane only. */
+  async everything(): Promise<Conversation[]> {
+    return this.all();
   }
 
   async list(): Promise<ConversationSummary[]> {

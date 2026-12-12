@@ -2,6 +2,9 @@
 import type { AvatarStyle } from './avatar';
 import type { DelegationRecord, DelegationStatus, HelperBotId } from './bots';
 import type { ChatIdentity } from './identity';
+import type { AutoReviewRule } from './autoReview';
+
+export type { AutoReviewRule, AutoReviewAction, AutoReviewTool } from './autoReview';
 
 export type { AvatarStyle } from './avatar';
 export type { ChatIdentity } from './identity';
@@ -28,6 +31,13 @@ export interface ChatMessage {
   undo?: ConversationPatch;
   /** Present on delegate results: the helper's run, for the card. Never sent to the model. */
   delegation?: DelegationRecord;
+  /** Present on assistant messages when the provider reported token counts for the reply. */
+  usage?: TokenUsage;
+}
+
+export interface TokenUsage {
+  input: number;
+  output: number;
 }
 
 /** What the sidebar shows for each chat. */
@@ -95,8 +105,22 @@ export interface UserProfile {
   avatar?: AvatarStyle;
 }
 
+export type Appearance = 'system' | 'light' | 'dark';
+
+/** Grok Bot's General pane, plus Auto-review rules. */
+export interface GeneralSettings {
+  appearance: Appearance;
+  spellcheck: boolean;
+  /** Device id from the browser's audio input list. Undefined means the system default. */
+  microphoneId?: string;
+  /** Off skips the GPU. Changing it needs a restart. */
+  hardwareAcceleration: boolean;
+}
+
 export interface AppSettings {
   provider: ProviderSettings;
+  general: GeneralSettings;
+  autoReview: AutoReviewRule[];
   workspace: string;
   systemPrompt: string;
   permissions: PermissionSettings;
@@ -105,12 +129,33 @@ export interface AppSettings {
   delegation: boolean;
 }
 
+/** A saved secret. Its value is never sent to the renderer after it is saved. */
+export interface VaultEntry {
+  id: string;
+  name: string;
+  updatedAt: number;
+}
+
+/** Token counts for the usage pane. `reported` is false for chats whose provider sent no counts. */
+export interface UsageTotals extends TokenUsage {
+  reported: boolean;
+}
+
+export interface UsageSummary {
+  total: UsageTotals;
+  chats: Array<UsageTotals & { id: string; title: string }>;
+  /** Helper bots, by id. Counts only the helpers' own model calls. */
+  bots: Record<string, UsageTotals>;
+}
+
 /** What the renderer sees of settings: the key is replaced by a flag. */
 export interface PublicSettings extends Omit<AppSettings, 'provider'> {
   provider: Omit<ProviderSettings, 'apiKey'> & { hasApiKey: boolean };
 }
 
 export interface SettingsUpdate {
+  general?: Partial<GeneralSettings>;
+  autoReview?: AutoReviewRule[];
   provider?: Partial<Omit<ProviderSettings, 'apiKey'>> & { apiKey?: string | null };
   workspace?: string;
   systemPrompt?: string;

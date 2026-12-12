@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * Push-to-talk recorder. Records with MediaRecorder, then sends the clip to the
  * main process for transcription. `onText` receives the transcript.
  */
-export function useVoice(onText: (text: string) => void, onError: (message: string) => void) {
+export function useVoice(onText: (text: string) => void, onError: (message: string) => void, microphoneId?: string) {
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -22,10 +22,15 @@ export function useVoice(onText: (text: string) => void, onError: (message: stri
     if (recorder.current) return;
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: microphoneId ? { deviceId: { ideal: microphoneId } } : true });
     } catch {
-      onErrorRef.current('Microphone access was denied.');
-      return;
+      // The chosen device may have been unplugged; fall back to the system default before giving up.
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch {
+        onErrorRef.current('Microphone access was denied.');
+        return;
+      }
     }
     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
     const instance = new MediaRecorder(stream, { mimeType });
@@ -52,7 +57,7 @@ export function useVoice(onText: (text: string) => void, onError: (message: stri
     recorder.current = instance;
     instance.start();
     setRecording(true);
-  }, []);
+  }, [microphoneId]);
 
   const toggle = useCallback(() => {
     if (recorder.current) stop();

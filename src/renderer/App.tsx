@@ -16,7 +16,7 @@ import { Composer } from './components/Composer';
 import { KeySetupDialog } from './components/KeySetupDialog';
 import { describeError } from '../shared/errors';
 import type { LiveDelegation } from './components/DelegationCard';
-import { SettingsDialog } from './components/SettingsDialog';
+import { SettingsWindow, type SettingsPane } from './components/SettingsWindow';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { useVoice } from './useVoice';
@@ -43,7 +43,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [settings, setSettings] = useState<PublicSettings | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState<SettingsPane | null>(null);
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [customizing, setCustomizing] = useState<'chat' | 'profile' | null>(null);
   /** Helper runs in the open chat, by delegate call id. Cleared when switching chats; finished runs are read from the saved result. */
@@ -195,11 +195,41 @@ export function App() {
   const voice = useVoice(
     (text) => setDraft((current) => (current ? `${current} ${text}` : text)),
     (message) => setError(message),
+    settings?.general.microphoneId,
   );
 
-  const saveSettings = async (update: SettingsUpdate) => {
+  const saveSettings = async (update: SettingsUpdate): Promise<boolean> => {
     setSettings(await window.agent.updateSettings(update));
+    return true;
   };
+
+  // Appearance follows the General pane. "System" tracks the OS; the CSS keys off data-theme.
+  const appearance = settings?.general.appearance ?? 'system';
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = () => {
+      const dark = appearance === 'dark' || (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      root.dataset.theme = dark ? 'dark' : 'light';
+    };
+    apply();
+    if (appearance !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [appearance]);
+
+  // Ctrl+, opens Settings. Ctrl+Shift+, opens the current chat's bot settings.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // Match the physical comma key: with Shift held, the typed character is `<` on US layouts.
+      if (!(event.ctrlKey || event.metaKey) || event.code !== 'Comma') return;
+      event.preventDefault();
+      if (event.shiftKey) setCustomizing((current) => (current === 'chat' ? null : 'chat'));
+      else setShowSettings((current) => (current ? null : 'general'));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const pickWorkspace = async () => {
     const picked = await window.agent.pickWorkspace();
@@ -254,7 +284,7 @@ export function App() {
         onSelect={(id) => void openConversation(id)}
         onNew={() => void newChat()}
         onDelete={(id) => void deleteConversation(id)}
-        onOpenSettings={() => setShowSettings(true)}
+        onOpenSettings={() => setShowSettings('general')}
       />
       <main className="main">
         <TopBar
@@ -266,7 +296,7 @@ export function App() {
           model={settings?.provider.model ?? ''}
           mode={settings?.permissions.mode ?? 'ask'}
           showWindowControls={appInfo.platform !== 'darwin' && !customizeTarget}
-          onOpenSettings={() => setShowSettings(true)}
+          onOpenSettings={() => setShowSettings('general')}
         />
         <ChatView
           conversationId={activeId}
@@ -282,7 +312,7 @@ export function App() {
           onUndo={(patch) => void updateChat(patch)}
           delegations={delegations}
           onFixKey={() => setKeySetup(error && describeError(error).kind === 'auth' ? 'rejected' : 'missing')}
-          onOpenSettings={() => setShowSettings(true)}
+          onOpenSettings={() => setShowSettings('general')}
         />
         <Composer
           value={draft}
@@ -296,7 +326,7 @@ export function App() {
           onToggleVoice={voice.toggle}
           workspace={settings?.workspace ?? ''}
           onPickWorkspace={() => void pickWorkspace()}
-          onOpenSettings={() => setShowSettings(true)}
+          onOpenSettings={() => setShowSettings('general')}
         />
       </main>
       {customizeTarget && (
@@ -331,7 +361,9 @@ export function App() {
           }}
         />
       )}
-      {showSettings && settings && <SettingsDialog settings={settings} onSave={saveSettings} onClose={() => setShowSettings(false)} />}
+      {showSettings && settings && (
+        <SettingsWindow settings={settings} initialPane={showSettings} onSave={saveSettings} onClose={() => setShowSettings(null)} />
+      )}
     </div>
   );
 }

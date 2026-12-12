@@ -10,6 +10,8 @@ export interface ToolSpec {
 export type StreamEvent =
   | { type: 'text'; delta: string }
   | { type: 'tool_call'; call: ToolCall }
+  /** Token counts for this model call, when the provider reports them. */
+  | { type: 'usage'; input: number; output: number }
   | { type: 'done' };
 
 export interface StreamRequest {
