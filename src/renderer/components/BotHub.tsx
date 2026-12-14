@@ -34,7 +34,8 @@ interface Drag {
 const hexPoints = `75,2 148,44 148,128 75,170 2,128 2,44`;
 
 const STATUS_LABEL = { running: 'running', waiting: 'needs you', idle: 'idle' } as const;
-const STATUS_COLOR = { running: '#f9670e', waiting: '#d4ff3a', idle: '#9a9a9a' } as const;
+/** Theme colours, so the legend and dots follow light and dark. */
+const STATUS_COLOR = { running: 'var(--accent)', waiting: 'var(--alert)', idle: 'var(--text-faint)' } as const;
 
 /** The bot hub: each bot is a hexagon you can open or drag to a new place. Same data as the sidebar. */
 export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove, onNew }: BotHubProps) {

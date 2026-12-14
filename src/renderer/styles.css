@@ -931,11 +931,11 @@ button:focus-visible, [role='switch']:focus-visible, a:focus-visible { outline: 
 
 /* ---------- Chat ---------- */
 .topbar { display: flex; align-items: flex-end; gap: 16px; height: auto; padding: 22px 32px 14px; flex-wrap: wrap; }
-.chat-title { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; text-align: left; }
+.chat-title { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 320px; text-align: left; }
 .chat-title:disabled { opacity: 1; cursor: default; }
 .chat-title-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .chat-headline {
-  font-size: 40px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; color: var(--accent-text);
+  font-size: clamp(28px, 3.2vw, 40px); font-weight: 300; line-height: 1.05; letter-spacing: -0.03em; color: var(--accent-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .chat-headline-status { color: var(--text); }
@@ -998,7 +998,7 @@ pre { background: var(--bg-sidebar); border: 1px solid var(--border); color: var
 .modal { background: var(--bg-main); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
 .modal h2 { font-size: 30px; font-weight: 300; letter-spacing: -0.02em; color: var(--accent-text); line-height: 1.1; }
 .modal[data-strip]::before {
-  content: attr(data-strip); display: flex; align-items: center; height: 36px; margin: -22px -22px 4px; padding: 0 16px;
+  content: attr(data-strip); flex: none; display: flex; align-items: center; height: 36px; margin: -22px -22px 4px; padding: 0 16px;
   background: var(--bg-sidebar); border-bottom: 1px solid var(--divider); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);
 }
 .modal.alert-strip { border-color: var(--alert); }
@@ -1178,7 +1178,7 @@ button.artifact-card:focus-visible { outline: 1px solid var(--accent); outline-o
 
 /* ---------- Library ---------- */
 .library { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.library-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 32px 40px; }
+.library-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 40px 40px; }
 .library-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
 .library-head h2 { margin: 6px 0 0; font-family: var(--font-ui); font-weight: 300; font-size: 56px; line-height: 1; letter-spacing: -0.03em; color: var(--accent-text); }
 .library-head p { margin: 6px 0 0; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; color: var(--text-secondary); }

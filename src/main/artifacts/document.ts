@@ -49,9 +49,10 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-const PALETTE: Record<ArtifactTheme, { paper: string; ink: string; muted: string; line: string; code: string }> = {
-  light: { paper: '#f5f3ee', ink: '#0b0b0b', muted: '#55524a', line: '#0b0b0b', code: '#e9e6de' },
-  dark: { paper: '#0b0b0b', ink: '#f2f0ea', muted: '#a9a69e', line: '#f2f0ea', code: '#1a1a1a' },
+/** The console palette, so documents match the app around them. */
+const PALETTE: Record<ArtifactTheme, { paper: string; ink: string; muted: string; line: string; code: string; accent: string }> = {
+  light: { paper: '#ffffff', ink: '#0b1f14', muted: '#476553', line: '#8faa95', code: '#f2f5ef', accent: '#0e7a3a' },
+  dark: { paper: '#0a1a12', ink: '#cff5d8', muted: '#8fb8a0', line: '#2b5a40', code: '#050c08', accent: '#5cff8a' },
 };
 
 /** A plain page in ghebot's colours, for the kinds ghebot lays out itself. */
@@ -63,11 +64,11 @@ function shell(title: string, theme: ArtifactTheme, inner: string, head = ''): s
 <style>
 :root { color-scheme: ${theme}; }
 html, body { margin: 0; background: ${c.paper}; color: ${c.ink}; }
-body { font: 15px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 28px 32px 48px; }
+body { font: 15px/1.6 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 28px 32px 48px; }
 .doc { max-width: 760px; margin: 0 auto; }
 h1, h2, h3 { line-height: 1.2; margin: 1.4em 0 0.5em; }
-h1 { font-size: 30px; text-transform: uppercase; letter-spacing: 0.01em; }
-a { color: inherit; }
+h1 { font-size: 34px; font-weight: 300; letter-spacing: -0.02em; color: ${c.accent}; }
+a { color: ${c.accent}; }
 pre, code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-size: 13px; }
 :not(pre) > code { background: ${c.code}; padding: 1px 5px; border-radius: 4px; }
 pre { background: ${c.code}; padding: 14px 16px; border-radius: 8px; overflow: auto; }
