@@ -17,6 +17,15 @@ import type { ConnectionState } from './connections';
 import type { BotSection } from './sections';
 import type { AuthResult, AuthState } from './auth';
 
+/** One artifact version, as the panel asks main to show or save it. */
+export interface ArtifactViewRequest {
+  kind: import('./artifacts').ArtifactKind;
+  title: string;
+  content: string;
+  language?: string;
+  theme: 'light' | 'dark';
+}
+
 /** One connection as the settings pane edits it. A token is set only when the user types one. */
 export type ConnectionInput = import('./connections').Connection & { token?: string | null };
 
@@ -59,5 +68,12 @@ export interface AgentApi {
   onApprovalRequest(listener: (request: ApprovalRequest) => void): () => void;
   onVoiceToggle(listener: () => void): () => void;
   windowControl(action: WindowAction): Promise<void>;
+  /** Every artifact from every bot, for the library. */
+  listLibrary(): Promise<import('./artifacts').LibraryItem[]>;
+  /** Renders an artifact version and returns the address of its sealed page. */
+  viewArtifact(input: ArtifactViewRequest): Promise<string>;
+  openArtifactWindow(input: ArtifactViewRequest): Promise<void>;
+  /** Returns where it was saved, or null if the user cancelled. */
+  saveArtifact(input: ArtifactViewRequest): Promise<string | null>;
   getAppInfo(): Promise<{ platform: string; userName: string }>;
 }

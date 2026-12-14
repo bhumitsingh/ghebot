@@ -54,6 +54,7 @@ export function NewBotDialog({ onCreate, onClose }: NewBotDialogProps) {
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
       <form
         className="modal new-bot-dialog"
+        data-strip="new_bot.dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-bot-title"
@@ -62,7 +63,7 @@ export function NewBotDialog({ onCreate, onClose }: NewBotDialogProps) {
           if (!saving) void create();
         }}
       >
-        <h2 id="new-bot-title">Create new bot</h2>
+        <h2 id="new-bot-title">New bot.</h2>
 
         <div className="new-bot-top">
           <Avatar seed={seed} label={name.trim() || 'New bot'} look={avatar} size={72} defaultToBot active />

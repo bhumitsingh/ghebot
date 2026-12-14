@@ -61,3 +61,12 @@ export const HiveIcon = ({ size = 18 }: IconProps) => (
 export const CaretDownIcon = ({ size = 14 }: IconProps) => (
   <svg {...base(size)} strokeWidth={2}><path d="m6 9 6 6 6-6" /></svg>
 );
+export const LibraryIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}><path d="M4.5 4.5h3v15h-3zM10 4.5h3v15h-3zM15.5 5.2l2.9-.8 3.1 14.5-2.9.8z" /></svg>
+);
+export const GridIcon = ({ size = 16 }: IconProps) => (
+  <svg {...base(size)}><rect x="4" y="4" width="6.5" height="6.5" rx="1.2" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" /></svg>
+);
+export const ListIcon = ({ size = 16 }: IconProps) => (
+  <svg {...base(size)}><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" /></svg>
+);

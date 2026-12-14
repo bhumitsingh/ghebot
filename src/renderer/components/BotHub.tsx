@@ -3,7 +3,6 @@ import type { ConversationSummary } from '../../shared/types';
 import { HEX_H, HEX_W, firstFreeSlot, freeNeighbors, nearestFreeSlot, slotCenter, slotKey, slotPosition, type HubSlot, layoutBots } from '../../shared/hub';
 import { Avatar } from './Avatar';
 import { PlusIcon } from './Icons';
-import { WindowControls } from './TopBar';
 
 /** Pointer movement under this many pixels is a click, not a drag. */
 const DRAG_THRESHOLD = 5;
@@ -19,7 +18,6 @@ interface BotHubProps {
   onMove(id: string, slot: HubSlot): void;
   onNew(): void;
   /** The window is frameless, so the hub carries the minimise, maximise and close buttons like the top bar does. */
-  showWindowControls: boolean;
 }
 
 type View = 'honeycomb' | 'list';
@@ -36,10 +34,11 @@ interface Drag {
 const hexPoints = `75,2 148,44 148,128 75,170 2,128 2,44`;
 
 const STATUS_LABEL = { running: 'running', waiting: 'needs you', idle: 'idle' } as const;
-const STATUS_COLOR = { running: '#f9670e', waiting: '#d4ff3a', idle: '#9a9a9a' } as const;
+/** Theme colours, so the legend and dots follow light and dark. */
+const STATUS_COLOR = { running: 'var(--accent)', waiting: 'var(--alert)', idle: 'var(--text-faint)' } as const;
 
 /** The bot hub: each bot is a hexagon you can open or drag to a new place. Same data as the sidebar. */
-export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove, onNew, showWindowControls }: BotHubProps) {
+export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove, onNew }: BotHubProps) {
   const [view, setView] = useState<View>('honeycomb');
   const [zoomIndex, setZoomIndex] = useState(ZOOM_STEPS.indexOf(1));
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -113,10 +112,10 @@ export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove,
 
   return (
     <section className="hub" aria-label="Bot hub">
-      <div className="hub-titlebar drag">{showWindowControls && <WindowControls />}</div>
       <header className="hub-head">
         <div>
-          <h2>The hive</h2>
+          <span className="kicker">002 · your crew</span>
+          <h2>The hive.</h2>
           <p>{bots.length} {bots.length === 1 ? 'bot' : 'bots'} · drag to rearrange · click to talk</p>
         </div>
         <div className="hub-views" role="tablist" aria-label="View">
@@ -136,6 +135,7 @@ export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove,
               <button type="button" className={`hub-list-row ${bot.id === activeId ? 'selected' : ''}`} onClick={() => onOpen(bot.id)}>
                 <Avatar seed={bot.id} label={bot.title} look={bot.avatar} size={32} defaultToBot />
                 <span className="hub-list-name">{bot.title}</span>
+                {bot.artifacts ? <span className="hub-list-artifacts">{artifactLabel(bot.artifacts)}</span> : null}
                 <span className="hub-status" style={{ color: 'var(--text-secondary)' }}>
                   <span className="hub-dot" style={{ background: STATUS_COLOR[statusOf(bot.id)] }} />
                   {STATUS_LABEL[statusOf(bot.id)]}
@@ -198,6 +198,7 @@ export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove,
                   <span className="hub-hex-body">
                     <Avatar seed={bot.id} label={bot.title} look={bot.avatar} size={56} defaultToBot />
                     <span className="hub-name">{bot.title}</span>
+                    {bot.artifacts ? <span className="hub-artifacts" title={artifactLabel(bot.artifacts)}>{bot.artifacts}</span> : null}
                     <span className="hub-status">
                       <span className="hub-dot" style={{ background: STATUS_COLOR[status] }} />
                       {STATUS_LABEL[status]}
@@ -246,4 +247,8 @@ export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove,
       )}
     </section>
   );
+}
+
+function artifactLabel(count: number): string {
+  return `${count} artifact${count === 1 ? '' : 's'}`;
 }

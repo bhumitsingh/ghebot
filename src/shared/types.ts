@@ -38,6 +38,8 @@ export interface ChatMessage {
   usage?: TokenUsage;
   /** On user messages: the bot's emoji reaction. At most one. */
   reaction?: string;
+  /** When a tool result arrived. Absent on messages saved before this was recorded. */
+  createdAt?: number;
 }
 
 export interface TokenUsage {
@@ -61,6 +63,8 @@ export interface ConversationSummary {
   /** The sidebar section the bot is filed under. Absent means no section. */
   sectionId?: string;
   hubSlot?: HubSlot;
+  /** How many artifacts the bot has made. Absent when none. */
+  artifacts?: number;
 }
 
 /** Changes from the customise panel or update_identity. A blank title goes back to the automatic one; null resets. */
@@ -135,6 +139,8 @@ export interface GeneralSettings {
   hardwareAcceleration: boolean;
   /** Bots may react to your messages with one emoji, only when it fits. */
   reactions: boolean;
+  /** Bots may put pages, documents, diagrams and code in artifacts shown in a side panel. */
+  artifacts: boolean;
 }
 
 export interface AppSettings {

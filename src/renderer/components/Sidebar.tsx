@@ -3,7 +3,7 @@ import type { AvatarStyle, ConversationSummary } from '../../shared/types';
 import type { BotSection } from '../../shared/sections';
 import { AccountMenu } from './AccountMenu';
 import { Avatar } from './Avatar';
-import { CaretDownIcon, HiveIcon, PinIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon } from './Icons';
+import { CaretDownIcon, PinIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon } from './Icons';
 
 interface SidebarProps {
   /** One entry per bot. Each bot has exactly one chat, so its id is also its chat's id. */
@@ -11,14 +11,13 @@ interface SidebarProps {
   sections: BotSection[];
   activeId: string | null;
   runningIds: ReadonlySet<string>;
+  /** Approvals waiting, by bot. */
+  waitingCounts: ReadonlyMap<string, number>;
   userName: string;
   userAvatar?: AvatarStyle;
   onOpenProfile(): void;
   onSelect(id: string): void;
   onNew(): void;
-  /** Shows or hides the bot hub in the main area. */
-  hubOpen: boolean;
-  onToggleHub(): void;
   onDelete(id: string): void;
   onRename(id: string, name: string): void;
   onTogglePin(id: string, pinned: boolean): void;
@@ -52,7 +51,7 @@ function loadCollapsed(): Set<string> {
  * Sections collapse, rename on double-click, and take bots by drag and drop or from the right-click menu.
  */
 export function Sidebar(props: SidebarProps) {
-  const { bots, sections, activeId, runningIds, userName, userAvatar, onOpenProfile, onSelect, onNew, hubOpen, onToggleHub, onDelete, onRename, onTogglePin, onMoveBot, onCreateSection, onRenameSection, onDeleteSection, onOpenSettings } = props;
+  const { bots, sections, activeId, runningIds, waitingCounts, userName, userAvatar, onOpenProfile, onSelect, onNew, onDelete, onRename, onTogglePin, onMoveBot, onCreateSection, onRenameSection, onDeleteSection, onOpenSettings } = props;
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   /** The bot or section whose name is being edited in place, and the draft text. */
@@ -211,7 +210,7 @@ export function Sidebar(props: SidebarProps) {
             {bot.title}
           </span>
         )}
-        <span className="chat-row-preview" title={runningIds.has(bot.id) ? undefined : bot.preview}>{runningIds.has(bot.id) ? 'Working…' : bot.preview}</span>
+        <BotStatus running={runningIds.has(bot.id)} waiting={waitingCounts.get(bot.id) ?? 0} preview={bot.preview} />
       </div>
       <button
         className={`row-action ${bot.pinned ? 'pinned' : ''}`}
@@ -276,9 +275,6 @@ export function Sidebar(props: SidebarProps) {
           }}
         >
           <SearchIcon />
-        </button>
-        <button className={`circle-button no-drag ${hubOpen ? 'active' : ''}`} title={hubOpen ? 'Back to chat' : 'Bot hub'} aria-pressed={hubOpen} onClick={onToggleHub}>
-          <HiveIcon />
         </button>
         <button className="circle-button no-drag new-bot-button" title="New bot" onClick={onNew}>
           <PlusIcon />
@@ -433,4 +429,11 @@ export function Sidebar(props: SidebarProps) {
       </div>
     </aside>
   );
+}
+
+/** The line under a bot's name: needs you, running or idle. Idle shows the last message on hover. */
+function BotStatus({ running, waiting, preview }: { running: boolean; waiting: number; preview: string }) {
+  if (waiting > 0) return <span className="chat-row-status"><span className="tag alert">NEEDS_YOU ({waiting})</span></span>;
+  if (running) return <span className="chat-row-status running">running</span>;
+  return <span className="chat-row-status" title={preview}>idle</span>;
 }

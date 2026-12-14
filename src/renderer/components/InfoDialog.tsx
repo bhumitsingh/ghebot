@@ -10,7 +10,7 @@ interface InfoDialogProps {
 export function InfoDialog({ title, onClose, children }: InfoDialogProps) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal info-dialog" role="dialog" aria-modal="true" aria-labelledby="info-dialog-title" onClick={(event) => event.stopPropagation()}>
+      <div className="modal info-dialog" data-strip="info.dialog" role="dialog" aria-modal="true" aria-labelledby="info-dialog-title" onClick={(event) => event.stopPropagation()}>
         <h2 id="info-dialog-title">{title}</h2>
         <div className="info-body">{children}</div>
         <div className="modal-actions">

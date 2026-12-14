@@ -17,6 +17,9 @@ import type { AuthResult, AuthState } from '../shared/auth';
 import { createIdentityTool } from './tools/identity';
 import { createReactTool } from './tools/react';
 import { REACTIONS_PROMPT } from '../shared/reactions';
+import { createArtifactTool } from './tools/artifact';
+import { ARTIFACTS_PROMPT, libraryItems } from '../shared/artifacts';
+import { cleanViewInput, handleArtifactScheme, openArtifactWindow, registerArtifactScheme, saveArtifact, viewUrl } from './artifacts/viewer';
 import { createDelegateTool, delegationPrompt } from './agents/delegate';
 import { identityPrompt } from '../shared/identity';
 import type { ApprovalPrompt } from './tools/types';
@@ -28,6 +31,9 @@ import type { AgentEvent, ApprovalDecision, ApprovalRequest, ChatMessage, Conver
  * so moving it would make the key unreadable.
  */
 app.setPath('userData', path.join(app.getPath('appData'), 'agent-desk'));
+
+/** Artifact pages get their own origin. The scheme has to be declared before the app is ready. */
+registerArtifactScheme();
 
 /**
  * Hardware acceleration has to be decided before the app starts, so it is read from the
@@ -125,13 +131,14 @@ async function sendMessage(conversationId: string, text: string): Promise<void> 
     const reactTool = current.general.reactions
       ? createReactTool(conversation, (messageId, emoji) => emit({ type: 'reaction', conversationId, messageId, emoji }))
       : null;
-    const systemPrompt = [current.systemPrompt, identity, delegateTool ? delegationPrompt() : '', reactTool ? REACTIONS_PROMPT : '']
+    const artifactTool = current.general.artifacts ? createArtifactTool(conversation) : null;
+    const systemPrompt = [current.systemPrompt, identity, delegateTool ? delegationPrompt() : '', reactTool ? REACTIONS_PROMPT : '', artifactTool ? ARTIFACTS_PROMPT : '']
       .filter(Boolean)
       .join('\n\n');
     const deps: TurnDeps = {
       provider: createProvider(current.provider),
       settings: { ...current, systemPrompt },
-      tools: [...ALL_TOOLS, ...mcp.tools(current.connections), identityTool, ...(delegateTool ? [delegateTool] : []), ...(reactTool ? [reactTool] : [])],
+      tools: [...ALL_TOOLS, ...mcp.tools(current.connections), identityTool, ...(delegateTool ? [delegateTool] : []), ...(reactTool ? [reactTool] : []), ...(artifactTool ? [artifactTool] : [])],
       grants: grantsFor(conversationId),
       exec: execHost.run,
       requestApproval: (prompt) => requestApproval({ ...prompt, conversationId }),
@@ -184,6 +191,10 @@ function registerIpc(): void {
     // Fire and forget: progress and errors arrive as agent:event messages.
     void sendMessage(conversationId, text.trim());
   });
+  ipcMain.handle('artifacts:library', async () => libraryItems(await conversations.everything()));
+  ipcMain.handle('artifacts:view', (_event, input: unknown) => viewUrl(cleanViewInput(input)));
+  ipcMain.handle('artifacts:window', (_event, input: unknown) => openArtifactWindow(cleanViewInput(input)));
+  ipcMain.handle('artifacts:save', (_event, input: unknown) => saveArtifact(cleanViewInput(input), mainWindow));
   ipcMain.handle('chat:stop', (_event, conversationId: string) => runs.get(conversationId)?.abort());
 
   ipcMain.handle('settings:get', async () => settings.toPublic(await settings.load()));
@@ -292,6 +303,7 @@ async function applyGeneral(general: { spellcheck: boolean }): Promise<void> {
 }
 
 app.whenReady().then(async () => {
+  handleArtifactScheme();
   registerIpc();
   void ensureSignInServer();
   createWindow();

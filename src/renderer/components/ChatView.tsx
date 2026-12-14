@@ -6,6 +6,10 @@ import { ErrorCard } from './ErrorCard';
 import { USE_CASE_SECTION_ORDER, USE_CASE_SECTIONS, USE_CASES, type UseCase } from '../../shared/useCases';
 import { IdentityCard } from './IdentityCard';
 import { resultFor, ToolCard } from './ToolCard';
+import { ArtifactCard, type ArtifactSelection } from './Artifacts';
+import type { Artifact } from '../../shared/artifacts';
+import type { ApprovalDecision, ApprovalRequest } from '../../shared/types';
+import { ApprovalRow } from './ApprovalRow';
 
 interface ChatViewProps {
   /** Starts the chosen use case in this bot: name, job, and a starter prompt in the composer. */
@@ -26,15 +30,23 @@ interface ChatViewProps {
   onUndo(patch: ConversationPatch): void;
   /** Helper runs in progress, by delegate call id. */
   delegations: Record<string, LiveDelegation>;
+  /** Every artifact in this chat, for the artifact cards. */
+  artifacts: Artifact[];
+  onOpenArtifact(selection: ArtifactSelection): void;
+  /** An approval from this bot, shown at the end of the chat. */
+  approval?: ApprovalRequest;
+  /** How many approvals this bot has waiting, the shown one included. */
+  approvalsWaiting: number;
+  onApproval(decision: ApprovalDecision): void;
 }
 
 const AVATAR_SIZE = 28;
 
-export function ChatView({ onUseCase, conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations }: ChatViewProps) {
+export function ChatView({ onUseCase, conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations, artifacts, onOpenArtifact, approval, approvalsWaiting, onApproval }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, streaming, error, delegations]);
+  }, [messages, streaming, error, delegations, approval]);
 
   // Tool results show inside their cards. A turn that only reacted with an emoji has nothing to show.
   const onlyReacted = (message: ChatMessage) => !message.content && Boolean(message.toolCalls?.length) && message.toolCalls!.every((call) => call.name === 'react');
@@ -96,6 +108,7 @@ export function ChatView({ onUseCase, conversationId, title, messages, streaming
               {message.toolCalls?.map((call) => {
                 const result = resultFor(messages, call.id);
                 if (call.name === 'react') return null;
+                if (call.name === 'artifact') return <ArtifactCard key={call.id} call={call} result={result} artifacts={artifacts} onOpen={onOpenArtifact} />;
                 if (call.name === 'update_identity') return <IdentityCard key={call.id} result={result} onUndo={onUndo} />;
                 if (call.name === 'delegate') return <DelegationCard key={call.id} call={call} result={result} live={delegations[call.id]} />;
                 return <ToolCard key={call.id} call={call} result={result} />;
@@ -114,6 +127,7 @@ export function ChatView({ onUseCase, conversationId, title, messages, streaming
           </div>
         )}
 
+        {approval && <ApprovalRow key={approval.id} request={approval} waiting={approvalsWaiting} onAnswer={onApproval} />}
         {error && <ErrorCard key={error} message={error} onRetry={onRetry} onFixKey={onFixKey} onOpenSettings={onOpenSettings} />}
         <div ref={bottomRef} />
       </div>

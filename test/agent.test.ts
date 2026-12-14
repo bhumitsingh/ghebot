@@ -40,7 +40,7 @@ function makeDeps(options: DepsOptions = {}) {
       permissions: { mode: options.mode ?? 'ask', denylist: options.denylist ?? [] },
       profile: { name: '' },
       delegation: false,
-      general: { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true },
+      general: { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true, artifacts: true },
       autoReview: [],
       connections: [],
     },

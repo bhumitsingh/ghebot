@@ -32,16 +32,20 @@ export function AuthScreen({ state, onSignedIn }: AuthScreenProps) {
   return (
     <div className="auth-screen">
       <section className="auth-hero" aria-hidden>
-        <span className="auth-kicker">Welcome to ghebot</span>
+        <span className="kicker">000 · ghebot</span>
         <h2 className="auth-headline">
-          Build
+          Bots that work.
           <br />
-          your
+          Proven,
           <br />
-          crew.
+          not promised.
         </h2>
-        <p className="auth-tagline">Bots that work on your computer. They ask before they touch anything.</p>
-        <span className="auth-sticker">Local first</span>
+        <p className="auth-tagline">They run on your computer, show every step, and ask before they touch anything.</p>
+        <div className="auth-tags">
+          <span className="tag accent">LOCAL_FIRST</span>
+          <span className="tag">ASK_BEFORE_ACT</span>
+          <span className="tag">OPEN_MODELS</span>
+        </div>
       </section>
 
       <form className="auth-card" onSubmit={(event) => void submit(event)} aria-labelledby="auth-title">

@@ -26,6 +26,11 @@ import { AuthScreen } from './components/AuthScreen';
 import type { AuthState } from '../shared/auth';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { TabStrip, type MainView } from './components/TabStrip';
+import { routeApprovals } from './approvals';
+import { ArtifactPanel, type ArtifactSelection } from './components/Artifacts';
+import { collectArtifacts, ARTIFACT_KIND_LABELS, type ArtifactKind, type LibraryItem } from '../shared/artifacts';
+import { Library, MAKE_PROMPTS, markArtifactOpened } from './components/Library';
 import { useVoice } from './useVoice';
 
 const ONBOARDED_KEY = 'agent-desk.onboarded';
@@ -57,7 +62,10 @@ export function App() {
   /** Helper runs in the open chat, by delegate call id. Cleared when switching chats; finished runs are read from the saved result. */
   const [delegations, setDelegations] = useState<Record<string, LiveDelegation>>({});
   const [creatingBot, setCreatingBot] = useState(false);
-  const [hubOpen, setHubOpen] = useState(false);
+  /** Which main view is on screen. Settings opens as a window over it. */
+  const [view, setView] = useState<MainView>('chat');
+  /** The artifact open in the side panel, if any. It shares the right-hand column with the customise panel. */
+  const [artifactView, setArtifactView] = useState<ArtifactSelection | null>(null);
   const [keySetup, setKeySetup] = useState<'welcome' | 'missing' | 'rejected' | null>(null);
   const [appInfo, setAppInfo] = useState({ platform: 'linux', userName: 'You' });
   /** null until the session is checked. Until someone is signed in, only the sign-in screen shows. */
@@ -83,6 +91,7 @@ export function App() {
     setActiveId(id);
     setMessages(conversation?.messages ?? []);
     setDelegations({});
+    setArtifactView(null);
     setStreaming('');
     setError(null);
   }, []);
@@ -176,11 +185,9 @@ export function App() {
 
   useEffect(() => window.agent.onApprovalRequest((request) => setApprovals((queue) => [...queue, request])), []);
 
-  const answerApproval = async (decision: ApprovalDecision) => {
-    const [current, ...rest] = approvals;
-    if (!current) return;
-    setApprovals(rest);
-    await window.agent.respondToApproval(current.id, decision);
+  const answerApproval = async (id: string, decision: ApprovalDecision) => {
+    setApprovals((queue) => queue.filter((request) => request.id !== id));
+    await window.agent.respondToApproval(id, decision);
   };
 
   const sendMessage = async (text: string) => {
@@ -258,6 +265,7 @@ export function App() {
     const conversation = await window.agent.createConversation();
     await window.agent.updateConversation(conversation.id, { title: name, avatar });
     await refreshList();
+    setView('chat');
     await openConversation(conversation.id);
     setCreatingBot(false);
   };
@@ -272,6 +280,51 @@ export function App() {
     }
   };
 
+  const artifacts = useMemo(() => collectArtifacts(messages), [messages]);
+  // A version made while you watch opens in the panel. Opening a chat with old artifacts does not.
+  const seenArtifact = useRef<{ chat: string | null; order: number }>({ chat: null, order: -1 });
+  useEffect(() => {
+    let newest: { id: string; order: number } | null = null;
+    for (const artifact of artifacts) {
+      for (const version of artifact.versions) if (!newest || version.order > newest.order) newest = { id: artifact.id, order: version.order };
+    }
+    const seen = seenArtifact.current;
+    const order = newest?.order ?? -1;
+    if (newest && seen.chat === activeId && order > seen.order) {
+      setCustomizing(null);
+      setArtifactView({ id: newest.id, version: null });
+    }
+    seenArtifact.current = { chat: activeId, order };
+  }, [artifacts, activeId]);
+
+  // The library sorts by when you last looked at an artifact.
+  const shownArtifact = artifactView && view === 'chat' && !customizing ? artifactView.id : null;
+  useEffect(() => {
+    if (activeId && shownArtifact && artifacts.some((artifact) => artifact.id === shownArtifact)) markArtifactOpened(activeId, shownArtifact);
+  }, [activeId, shownArtifact, artifacts]);
+
+  const openLibraryItem = async (item: LibraryItem) => {
+    setView('chat');
+    setCustomizing(null);
+    await openConversation(item.botId);
+    setArtifactView({ id: item.id, version: null });
+  };
+
+  /** A new bot for the chosen kind, with the start of a request in the message box. */
+  const makeArtifact = async (kind: ArtifactKind) => {
+    const conversation = await window.agent.createConversation();
+    await window.agent.updateConversation(conversation.id, { title: `New ${ARTIFACT_KIND_LABELS[kind].toLowerCase()}` });
+    await refreshList();
+    setView('chat');
+    await openConversation(conversation.id);
+    setDraft(MAKE_PROMPTS[kind]);
+  };
+
+  const waitingCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const request of approvals) if (request.conversationId) counts.set(request.conversationId, (counts.get(request.conversationId) ?? 0) + 1);
+    return counts;
+  }, [approvals]);
   const waitingIds = useMemo(() => new Set(approvals.map((request) => request.conversationId).filter((id): id is string => Boolean(id))), [approvals]);
 
   const active = conversations.find((conversation) => conversation.id === activeId);
@@ -333,12 +386,26 @@ export function App() {
         ? { kind: 'profile', seed: 'user', name: profile?.name ?? '', namePlaceholder: appInfo.userName, avatar: profile?.avatar }
         : null;
 
+  const showArtifact = Boolean(artifactView && !customizeTarget && view === 'chat' && artifacts.length);
+  const routed = routeApprovals(approvals, activeId, view);
+  const dialogBot = routed.dialog?.conversationId ? conversations.find((bot) => bot.id === routed.dialog!.conversationId) : undefined;
+
   if (authState && !authState.signedIn) {
     return <AuthScreen state={authState} onSignedIn={setAuthState} />;
   }
 
   return (
-    <div className={`app platform-${appInfo.platform} ${customizeTarget ? 'with-panel' : ''}`}>
+    <div className={`app platform-${appInfo.platform}`}>
+      <TabStrip
+        view={view}
+        onView={setView}
+        onOpenSettings={() => setShowSettings('general')}
+        running={runningIds.size}
+        total={conversations.length}
+        waiting={waitingIds.size}
+        showWindowControls={appInfo.platform !== 'darwin'}
+      />
+      <div className={`app-body ${customizeTarget ? 'with-panel' : showArtifact ? 'with-artifact' : ''}`}>
       <Sidebar
         bots={conversations}
         sections={sections}
@@ -348,50 +415,50 @@ export function App() {
         onDeleteSection={(id) => void deleteSection(id)}
         activeId={activeId}
         runningIds={runningIds}
+        waitingCounts={waitingCounts}
         userName={userName}
         userAvatar={profile?.avatar}
         onOpenProfile={() => setCustomizing((current) => (current === 'profile' ? null : 'profile'))}
         onSelect={(id) => {
-          setHubOpen(false);
+          setView('chat');
           void openConversation(id);
         }}
         onNew={() => setCreatingBot(true)}
-        hubOpen={hubOpen}
         onSignOut={async () => {
           await window.agent.signOut();
           setAuthState(await window.agent.getAuthState());
         }}
-        onToggleHub={() => setHubOpen((open) => !open)}
         onDelete={(id) => void deleteConversation(id)}
         onRename={(id, name) => void updateBot(id, { title: name })}
         onTogglePin={(id, pinned) => void updateBot(id, { pinned })}
         onOpenSettings={() => setShowSettings('general')}
       />
       <main className="main">
-        {hubOpen ? (
+        {view === 'library' ? (
+          <Library bots={conversations} onOpen={(item) => void openLibraryItem(item)} onMake={(kind) => void makeArtifact(kind)} />
+        ) : view === 'hive' ? (
           <BotHub
             bots={conversations}
             activeId={activeId}
             runningIds={runningIds}
             waitingIds={waitingIds}
             onOpen={(id) => {
-              setHubOpen(false);
+              setView('chat');
               void openConversation(id);
             }}
             onMove={(id, slot) => void updateBot(id, { hubSlot: slot })}
             onNew={() => setCreatingBot(true)}
-            showWindowControls={appInfo.platform !== 'darwin'}
           />
         ) : (<>
         <TopBar
           conversationId={activeId}
           title={title}
+          job={active?.identity?.job}
           avatar={active?.avatar}
           running={running}
           onCustomize={() => setCustomizing((current) => (current === 'chat' ? null : 'chat'))}
           model={settings?.provider.model ?? ''}
           mode={settings?.permissions.mode ?? 'ask'}
-          showWindowControls={appInfo.platform !== 'darwin' && !customizeTarget}
           onOpenSettings={() => setShowSettings('general')}
         />
         <ChatView
@@ -408,6 +475,14 @@ export function App() {
           onRetry={retry}
           onUndo={(patch) => void updateChat(patch)}
           delegations={delegations}
+          artifacts={artifacts}
+          onOpenArtifact={(selection) => {
+            setCustomizing(null);
+            setArtifactView(selection);
+          }}
+          approval={routed.inline}
+          approvalsWaiting={approvals.filter((request) => request.conversationId === activeId).length}
+          onApproval={(decision) => routed.inline && void answerApproval(routed.inline.id, decision)}
           onFixKey={() => setKeySetup(error && describeError(error).kind === 'auth' ? 'rejected' : 'missing')}
           onOpenSettings={() => setShowSettings('general')}
         />
@@ -427,6 +502,14 @@ export function App() {
         />
 </>)}
       </main>
+      {showArtifact && artifactView && (
+        <ArtifactPanel
+          artifacts={artifacts}
+          selection={artifactView}
+          onSelect={setArtifactView}
+          onClose={() => setArtifactView(null)}
+        />
+      )}
       {customizeTarget && (
         <CustomizePanel
           target={customizeTarget}
@@ -438,12 +521,25 @@ export function App() {
           }
           onChangeIdentity={(identity) => void updateChat({ identity })}
           onClose={() => setCustomizing(null)}
-          showWindowControls={appInfo.platform !== 'darwin'}
         />
       )}
+      </div>
 
-      {approvals[0] && (
-        <ApprovalDialog request={approvals[0]} pendingCount={approvals.length} onAnswer={(decision) => void answerApproval(decision)} />
+      {routed.dialog && (
+        <ApprovalDialog
+          request={routed.dialog}
+          pendingCount={approvals.length}
+          botName={dialogBot?.title}
+          onGoToBot={
+            dialogBot
+              ? () => {
+                  setView('chat');
+                  void openConversation(dialogBot.id);
+                }
+              : undefined
+          }
+          onAnswer={(decision) => void answerApproval(routed.dialog!.id, decision)}
+        />
       )}
       {keySetup && settings && (
         <KeySetupDialog
