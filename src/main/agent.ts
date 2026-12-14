@@ -116,6 +116,7 @@ export async function runLoop(options: LoopOptions, deps: TurnDeps, signal: Abor
         content: result.content,
         toolCallId: call.id,
         isError: result.isError,
+        createdAt: Date.now(),
         ...(result.undo ? { undo: result.undo } : {}),
         ...(result.delegation ? { delegation: result.delegation } : {}),
       };

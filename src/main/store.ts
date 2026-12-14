@@ -22,6 +22,7 @@ import { cleanAvatar, cleanName } from '../shared/avatar';
 import { cleanIdentity } from '../shared/identity';
 import { cleanRules, type AutoReviewRule } from '../shared/autoReview';
 import { previewOf } from '../shared/preview';
+import { collectArtifacts } from '../shared/artifacts';
 import { cleanConnection, cleanConnections, MAX_CONNECTIONS, type Connection } from '../shared/connections';
 import { cleanSlot, layoutBots, slotKey } from '../shared/hub';
 import { cleanSectionName, cleanSections, DEFAULT_SECTION_NAME, isSectionId, MAX_SECTIONS, type BotSection } from '../shared/sections';
@@ -53,7 +54,7 @@ interface StoredSettings {
   connectionTokens?: Record<string, string>;
 }
 
-const DEFAULT_GENERAL: GeneralSettings = { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true };
+const DEFAULT_GENERAL: GeneralSettings = { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true, artifacts: true };
 
 /** Keeps only valid values, so a hand-edited or older settings file still loads. */
 export function cleanGeneral(value: Partial<GeneralSettings> | undefined): GeneralSettings {
@@ -63,6 +64,7 @@ export function cleanGeneral(value: Partial<GeneralSettings> | undefined): Gener
     spellcheck: typeof general.spellcheck === 'boolean' ? general.spellcheck : DEFAULT_GENERAL.spellcheck,
     hardwareAcceleration: typeof general.hardwareAcceleration === 'boolean' ? general.hardwareAcceleration : DEFAULT_GENERAL.hardwareAcceleration,
     reactions: typeof general.reactions === 'boolean' ? general.reactions : DEFAULT_GENERAL.reactions,
+    artifacts: typeof general.artifacts === 'boolean' ? general.artifacts : DEFAULT_GENERAL.artifacts,
     ...(typeof general.microphoneId === 'string' && general.microphoneId ? { microphoneId: general.microphoneId.slice(0, 300) } : {}),
   };
 }
@@ -272,6 +274,7 @@ export function autoTitle(conversation: Conversation): string {
 }
 
 function summaryOf({ id, title, updatedAt, messages, avatar, titleLocked, identity, pinned, sectionId, hubSlot }: Conversation): ConversationSummary {
+  const artifacts = collectArtifacts(messages).length;
   return {
     id,
     title,
@@ -283,6 +286,7 @@ function summaryOf({ id, title, updatedAt, messages, avatar, titleLocked, identi
     ...(pinned ? { pinned } : {}),
     ...(sectionId ? { sectionId } : {}),
     ...(hubSlot ? { hubSlot } : {}),
+    ...(artifacts ? { artifacts } : {}),
   };
 }
 

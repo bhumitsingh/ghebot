@@ -136,6 +136,7 @@ export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove,
               <button type="button" className={`hub-list-row ${bot.id === activeId ? 'selected' : ''}`} onClick={() => onOpen(bot.id)}>
                 <Avatar seed={bot.id} label={bot.title} look={bot.avatar} size={32} defaultToBot />
                 <span className="hub-list-name">{bot.title}</span>
+                {bot.artifacts ? <span className="hub-list-artifacts">{artifactLabel(bot.artifacts)}</span> : null}
                 <span className="hub-status" style={{ color: 'var(--text-secondary)' }}>
                   <span className="hub-dot" style={{ background: STATUS_COLOR[statusOf(bot.id)] }} />
                   {STATUS_LABEL[statusOf(bot.id)]}
@@ -198,6 +199,7 @@ export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove,
                   <span className="hub-hex-body">
                     <Avatar seed={bot.id} label={bot.title} look={bot.avatar} size={56} defaultToBot />
                     <span className="hub-name">{bot.title}</span>
+                    {bot.artifacts ? <span className="hub-artifacts" title={artifactLabel(bot.artifacts)}>{bot.artifacts}</span> : null}
                     <span className="hub-status">
                       <span className="hub-dot" style={{ background: STATUS_COLOR[status] }} />
                       {STATUS_LABEL[status]}
@@ -246,4 +248,8 @@ export function BotHub({ bots, activeId, runningIds, waitingIds, onOpen, onMove,
       )}
     </section>
   );
+}
+
+function artifactLabel(count: number): string {
+  return `${count} artifact${count === 1 ? '' : 's'}`;
 }

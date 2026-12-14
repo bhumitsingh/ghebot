@@ -6,6 +6,8 @@ import { ErrorCard } from './ErrorCard';
 import { USE_CASE_SECTION_ORDER, USE_CASE_SECTIONS, USE_CASES, type UseCase } from '../../shared/useCases';
 import { IdentityCard } from './IdentityCard';
 import { resultFor, ToolCard } from './ToolCard';
+import { ArtifactCard, type ArtifactSelection } from './Artifacts';
+import type { Artifact } from '../../shared/artifacts';
 
 interface ChatViewProps {
   /** Starts the chosen use case in this bot: name, job, and a starter prompt in the composer. */
@@ -26,11 +28,14 @@ interface ChatViewProps {
   onUndo(patch: ConversationPatch): void;
   /** Helper runs in progress, by delegate call id. */
   delegations: Record<string, LiveDelegation>;
+  /** Every artifact in this chat, for the artifact cards. */
+  artifacts: Artifact[];
+  onOpenArtifact(selection: ArtifactSelection): void;
 }
 
 const AVATAR_SIZE = 28;
 
-export function ChatView({ onUseCase, conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations }: ChatViewProps) {
+export function ChatView({ onUseCase, conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations, artifacts, onOpenArtifact }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
@@ -96,6 +101,7 @@ export function ChatView({ onUseCase, conversationId, title, messages, streaming
               {message.toolCalls?.map((call) => {
                 const result = resultFor(messages, call.id);
                 if (call.name === 'react') return null;
+                if (call.name === 'artifact') return <ArtifactCard key={call.id} call={call} result={result} artifacts={artifacts} onOpen={onOpenArtifact} />;
                 if (call.name === 'update_identity') return <IdentityCard key={call.id} result={result} onUndo={onUndo} />;
                 if (call.name === 'delegate') return <DelegationCard key={call.id} call={call} result={result} live={delegations[call.id]} />;
                 return <ToolCard key={call.id} call={call} result={result} />;

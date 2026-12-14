@@ -146,7 +146,7 @@ describe('identity permissions', () => {
     const requestApproval = vi.fn().mockResolvedValue('deny');
     const deps: TurnDeps = {
       provider: { id: 's', async *stream() { for (const event of turns[Math.min(turn++, turns.length - 1)]) yield event; } },
-      settings: { provider: { providerId: 'nvidia-nim', baseUrl: '', model: 'm' }, workspace: '/tmp', systemPrompt: '', permissions: { mode: 'ask', denylist: [] }, profile: { name: '' }, delegation: false, general: { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true }, autoReview: [], connections: [] },
+      settings: { provider: { providerId: 'nvidia-nim', baseUrl: '', model: 'm' }, workspace: '/tmp', systemPrompt: '', permissions: { mode: 'ask', denylist: [] }, profile: { name: '' }, delegation: false, general: { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true, artifacts: true }, autoReview: [], connections: [] },
       tools: [readFileTool, identityTool],
       grants: new Set(),
       exec: async () => '',

@@ -26,6 +26,9 @@ import { AuthScreen } from './components/AuthScreen';
 import type { AuthState } from '../shared/auth';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { ArtifactPanel, type ArtifactSelection } from './components/Artifacts';
+import { collectArtifacts, ARTIFACT_KIND_LABELS, type ArtifactKind, type LibraryItem } from '../shared/artifacts';
+import { Library, MAKE_PROMPTS, markArtifactOpened } from './components/Library';
 import { useVoice } from './useVoice';
 
 const ONBOARDED_KEY = 'agent-desk.onboarded';
@@ -58,6 +61,9 @@ export function App() {
   const [delegations, setDelegations] = useState<Record<string, LiveDelegation>>({});
   const [creatingBot, setCreatingBot] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
+  /** The artifact open in the side panel, if any. It shares the right-hand column with the customise panel. */
+  const [artifactView, setArtifactView] = useState<ArtifactSelection | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [keySetup, setKeySetup] = useState<'welcome' | 'missing' | 'rejected' | null>(null);
   const [appInfo, setAppInfo] = useState({ platform: 'linux', userName: 'You' });
   /** null until the session is checked. Until someone is signed in, only the sign-in screen shows. */
@@ -83,6 +89,7 @@ export function App() {
     setActiveId(id);
     setMessages(conversation?.messages ?? []);
     setDelegations({});
+    setArtifactView(null);
     setStreaming('');
     setError(null);
   }, []);
@@ -258,6 +265,7 @@ export function App() {
     const conversation = await window.agent.createConversation();
     await window.agent.updateConversation(conversation.id, { title: name, avatar });
     await refreshList();
+    setLibraryOpen(false);
     await openConversation(conversation.id);
     setCreatingBot(false);
   };
@@ -270,6 +278,46 @@ export function App() {
       if (list.length) await openConversation(list[0].id);
       else await newChat();
     }
+  };
+
+  const artifacts = useMemo(() => collectArtifacts(messages), [messages]);
+  // A version made while you watch opens in the panel. Opening a chat with old artifacts does not.
+  const seenArtifact = useRef<{ chat: string | null; order: number }>({ chat: null, order: -1 });
+  useEffect(() => {
+    let newest: { id: string; order: number } | null = null;
+    for (const artifact of artifacts) {
+      for (const version of artifact.versions) if (!newest || version.order > newest.order) newest = { id: artifact.id, order: version.order };
+    }
+    const seen = seenArtifact.current;
+    const order = newest?.order ?? -1;
+    if (newest && seen.chat === activeId && order > seen.order) {
+      setCustomizing(null);
+      setArtifactView({ id: newest.id, version: null });
+    }
+    seenArtifact.current = { chat: activeId, order };
+  }, [artifacts, activeId]);
+
+  // The library sorts by when you last looked at an artifact.
+  const shownArtifact = artifactView && !hubOpen && !libraryOpen && !customizing ? artifactView.id : null;
+  useEffect(() => {
+    if (activeId && shownArtifact && artifacts.some((artifact) => artifact.id === shownArtifact)) markArtifactOpened(activeId, shownArtifact);
+  }, [activeId, shownArtifact, artifacts]);
+
+  const openLibraryItem = async (item: LibraryItem) => {
+    setLibraryOpen(false);
+    setCustomizing(null);
+    await openConversation(item.botId);
+    setArtifactView({ id: item.id, version: null });
+  };
+
+  /** A new bot for the chosen kind, with the start of a request in the message box. */
+  const makeArtifact = async (kind: ArtifactKind) => {
+    const conversation = await window.agent.createConversation();
+    await window.agent.updateConversation(conversation.id, { title: `New ${ARTIFACT_KIND_LABELS[kind].toLowerCase()}` });
+    await refreshList();
+    setLibraryOpen(false);
+    await openConversation(conversation.id);
+    setDraft(MAKE_PROMPTS[kind]);
   };
 
   const waitingIds = useMemo(() => new Set(approvals.map((request) => request.conversationId).filter((id): id is string => Boolean(id))), [approvals]);
@@ -333,12 +381,14 @@ export function App() {
         ? { kind: 'profile', seed: 'user', name: profile?.name ?? '', namePlaceholder: appInfo.userName, avatar: profile?.avatar }
         : null;
 
+  const showArtifact = Boolean(artifactView && !customizeTarget && !hubOpen && !libraryOpen && artifacts.length);
+
   if (authState && !authState.signedIn) {
     return <AuthScreen state={authState} onSignedIn={setAuthState} />;
   }
 
   return (
-    <div className={`app platform-${appInfo.platform} ${customizeTarget ? 'with-panel' : ''}`}>
+    <div className={`app platform-${appInfo.platform} ${customizeTarget ? 'with-panel' : showArtifact ? 'with-artifact' : ''}`}>
       <Sidebar
         bots={conversations}
         sections={sections}
@@ -353,6 +403,7 @@ export function App() {
         onOpenProfile={() => setCustomizing((current) => (current === 'profile' ? null : 'profile'))}
         onSelect={(id) => {
           setHubOpen(false);
+          setLibraryOpen(false);
           void openConversation(id);
         }}
         onNew={() => setCreatingBot(true)}
@@ -361,14 +412,24 @@ export function App() {
           await window.agent.signOut();
           setAuthState(await window.agent.getAuthState());
         }}
-        onToggleHub={() => setHubOpen((open) => !open)}
+        onToggleHub={() => {
+          setLibraryOpen(false);
+          setHubOpen((open) => !open);
+        }}
+        libraryOpen={libraryOpen}
+        onToggleLibrary={() => {
+          setHubOpen(false);
+          setLibraryOpen((open) => !open);
+        }}
         onDelete={(id) => void deleteConversation(id)}
         onRename={(id, name) => void updateBot(id, { title: name })}
         onTogglePin={(id, pinned) => void updateBot(id, { pinned })}
         onOpenSettings={() => setShowSettings('general')}
       />
       <main className="main">
-        {hubOpen ? (
+        {libraryOpen ? (
+          <Library bots={conversations} onOpen={(item) => void openLibraryItem(item)} onMake={(kind) => void makeArtifact(kind)} showWindowControls={appInfo.platform !== 'darwin'} />
+        ) : hubOpen ? (
           <BotHub
             bots={conversations}
             activeId={activeId}
@@ -391,7 +452,7 @@ export function App() {
           onCustomize={() => setCustomizing((current) => (current === 'chat' ? null : 'chat'))}
           model={settings?.provider.model ?? ''}
           mode={settings?.permissions.mode ?? 'ask'}
-          showWindowControls={appInfo.platform !== 'darwin' && !customizeTarget}
+          showWindowControls={appInfo.platform !== 'darwin' && !customizeTarget && !showArtifact}
           onOpenSettings={() => setShowSettings('general')}
         />
         <ChatView
@@ -408,6 +469,11 @@ export function App() {
           onRetry={retry}
           onUndo={(patch) => void updateChat(patch)}
           delegations={delegations}
+          artifacts={artifacts}
+          onOpenArtifact={(selection) => {
+            setCustomizing(null);
+            setArtifactView(selection);
+          }}
           onFixKey={() => setKeySetup(error && describeError(error).kind === 'auth' ? 'rejected' : 'missing')}
           onOpenSettings={() => setShowSettings('general')}
         />
@@ -427,6 +493,15 @@ export function App() {
         />
 </>)}
       </main>
+      {showArtifact && artifactView && (
+        <ArtifactPanel
+          artifacts={artifacts}
+          selection={artifactView}
+          onSelect={setArtifactView}
+          onClose={() => setArtifactView(null)}
+          showWindowControls={appInfo.platform !== 'darwin'}
+        />
+      )}
       {customizeTarget && (
         <CustomizePanel
           target={customizeTarget}

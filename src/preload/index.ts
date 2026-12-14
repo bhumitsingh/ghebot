@@ -44,6 +44,10 @@ const api: AgentApi = {
     return () => ipcRenderer.off('approval:request', handler);
   },
   windowControl: (action) => ipcRenderer.invoke('window:control', action),
+  listLibrary: () => ipcRenderer.invoke('artifacts:library'),
+  viewArtifact: (input) => ipcRenderer.invoke('artifacts:view', input),
+  openArtifactWindow: (input) => ipcRenderer.invoke('artifacts:window', input),
+  saveArtifact: (input) => ipcRenderer.invoke('artifacts:save', input),
   getAppInfo: () => ipcRenderer.invoke('app:info'),
   onVoiceToggle(listener) {
     const handler = () => listener();

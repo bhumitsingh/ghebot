@@ -193,6 +193,14 @@ function GeneralPane({
       />
 
       <SettingRow
+        title="Artifacts"
+        hint="Bots put pages, documents, diagrams and code files in a side panel, with versions. They open sealed, with no network."
+        label="Artifacts"
+        checked={general.artifacts}
+        onChange={(artifacts) => onChange({ artifacts })}
+      />
+
+      <SettingRow
         title="Check spelling while typing"
         hint="Underlines misspelled words in the message box and fields."
         label="Check spelling while typing"

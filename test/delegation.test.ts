@@ -47,7 +47,7 @@ function setup(provider: ModelProvider, options: { workspace?: string; decision?
       permissions: { mode: 'ask', denylist: [] },
       profile: { name: '' },
       delegation: true,
-      general: { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true },
+      general: { appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true, artifacts: true },
       autoReview: [],
       connections: [],
     },

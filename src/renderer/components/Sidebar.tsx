@@ -3,7 +3,7 @@ import type { AvatarStyle, ConversationSummary } from '../../shared/types';
 import type { BotSection } from '../../shared/sections';
 import { AccountMenu } from './AccountMenu';
 import { Avatar } from './Avatar';
-import { CaretDownIcon, HiveIcon, PinIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon } from './Icons';
+import { CaretDownIcon, HiveIcon, LibraryIcon, PinIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon } from './Icons';
 
 interface SidebarProps {
   /** One entry per bot. Each bot has exactly one chat, so its id is also its chat's id. */
@@ -19,6 +19,8 @@ interface SidebarProps {
   /** Shows or hides the bot hub in the main area. */
   hubOpen: boolean;
   onToggleHub(): void;
+  libraryOpen: boolean;
+  onToggleLibrary(): void;
   onDelete(id: string): void;
   onRename(id: string, name: string): void;
   onTogglePin(id: string, pinned: boolean): void;
@@ -52,7 +54,7 @@ function loadCollapsed(): Set<string> {
  * Sections collapse, rename on double-click, and take bots by drag and drop or from the right-click menu.
  */
 export function Sidebar(props: SidebarProps) {
-  const { bots, sections, activeId, runningIds, userName, userAvatar, onOpenProfile, onSelect, onNew, hubOpen, onToggleHub, onDelete, onRename, onTogglePin, onMoveBot, onCreateSection, onRenameSection, onDeleteSection, onOpenSettings } = props;
+  const { bots, sections, activeId, runningIds, userName, userAvatar, onOpenProfile, onSelect, onNew, hubOpen, onToggleHub, libraryOpen, onToggleLibrary, onDelete, onRename, onTogglePin, onMoveBot, onCreateSection, onRenameSection, onDeleteSection, onOpenSettings } = props;
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   /** The bot or section whose name is being edited in place, and the draft text. */
@@ -279,6 +281,9 @@ export function Sidebar(props: SidebarProps) {
         </button>
         <button className={`circle-button no-drag ${hubOpen ? 'active' : ''}`} title={hubOpen ? 'Back to chat' : 'Bot hub'} aria-pressed={hubOpen} onClick={onToggleHub}>
           <HiveIcon />
+        </button>
+        <button className={`circle-button no-drag ${libraryOpen ? 'active' : ''}`} title={libraryOpen ? 'Back to chat' : 'Library'} aria-pressed={libraryOpen} onClick={onToggleLibrary}>
+          <LibraryIcon />
         </button>
         <button className="circle-button no-drag new-bot-button" title="New bot" onClick={onNew}>
           <PlusIcon />
