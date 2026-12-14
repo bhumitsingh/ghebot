@@ -3,10 +3,13 @@ import type { AvatarStyle, ChatMessage, ConversationPatch } from '../../shared/t
 import { Avatar } from './Avatar';
 import { DelegationCard, type LiveDelegation } from './DelegationCard';
 import { ErrorCard } from './ErrorCard';
+import { USE_CASE_SECTION_ORDER, USE_CASE_SECTIONS, USE_CASES, type UseCase } from '../../shared/useCases';
 import { IdentityCard } from './IdentityCard';
 import { resultFor, ToolCard } from './ToolCard';
 
 interface ChatViewProps {
+  /** Starts the chosen use case in this bot: name, job, and a starter prompt in the composer. */
+  onUseCase(useCase: UseCase): void;
   conversationId: string | null;
   title: string;
   messages: ChatMessage[];
@@ -27,13 +30,15 @@ interface ChatViewProps {
 
 const AVATAR_SIZE = 28;
 
-export function ChatView({ conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations }: ChatViewProps) {
+export function ChatView({ onUseCase, conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
   }, [messages, streaming, error, delegations]);
 
-  const visible = messages.filter((message) => message.role !== 'tool');
+  // Tool results show inside their cards. A turn that only reacted with an emoji has nothing to show.
+  const onlyReacted = (message: ChatMessage) => !message.content && Boolean(message.toolCalls?.length) && message.toolCalls!.every((call) => call.name === 'react');
+  const visible = messages.filter((message) => message.role !== 'tool' && !onlyReacted(message));
   const empty = visible.length === 0 && !running && !streaming;
   // The assistant wears the chat's avatar, the user their own initial.
   const assistantAvatar = <Avatar seed={conversationId ?? 'agent'} label={title} look={chatAvatar} size={AVATAR_SIZE} defaultToBot />;
@@ -51,6 +56,22 @@ export function ChatView({ conversationId, title, messages, streaming, running, 
             {conversationId && <Avatar seed={conversationId} label={title} look={chatAvatar} size={64} defaultToBot />}
             <h2>What can I do for you?</h2>
             <p>Ask a question, or have it read and edit files, run commands, or fetch a page. Changes ask for your approval first.</p>
+            <div className="use-cases">
+              {USE_CASE_SECTION_ORDER.map((section) => (
+                <section key={section}>
+                  <h3>{USE_CASE_SECTIONS[section]}</h3>
+                  <div className="use-case-grid">
+                    {USE_CASES.filter((useCase) => useCase.section === section).map((useCase) => (
+                      <button key={useCase.id} type="button" className="use-case" onClick={() => onUseCase(useCase)} title={useCase.summary}>
+                        <strong>{useCase.title}</strong>
+                        <span>{useCase.summary}</span>
+                        {useCase.needsApps && <em>Needs {useCase.needsApps.join(', ')}</em>}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
           </div>
         )}
 
@@ -60,6 +81,11 @@ export function ChatView({ conversationId, title, messages, streaming, running, 
               {startsRun(index) ? userAvatar : spacer}
               <div className="msg msg-user">
                 <div className="msg-bubble">{message.content}</div>
+                {message.reaction && (
+                  <span className="msg-reaction" title={`${title} reacted`}>
+                    {message.reaction}
+                  </span>
+                )}
               </div>
             </div>
           ) : (
@@ -69,6 +95,7 @@ export function ChatView({ conversationId, title, messages, streaming, running, 
               {message.content && <div className="msg-text">{message.content}</div>}
               {message.toolCalls?.map((call) => {
                 const result = resultFor(messages, call.id);
+                if (call.name === 'react') return null;
                 if (call.name === 'update_identity') return <IdentityCard key={call.id} result={result} onUndo={onUndo} />;
                 if (call.name === 'delegate') return <DelegationCard key={call.id} call={call} result={result} live={delegations[call.id]} />;
                 return <ToolCard key={call.id} call={call} result={result} />;

@@ -63,7 +63,7 @@ export function Avatar({ seed, label, look, size = 36, shape = 'square', default
         background: look?.color ?? defaultColor(seed),
         borderRadius: radius,
         // Percent padding would resolve against the parent's width, so it is set in pixels.
-        padding: isBot ? Math.round(size * 0.07) : undefined,
+        padding: isBot ? 2 * Math.round(size * 0.035) : undefined,
       }}
       aria-hidden
     >

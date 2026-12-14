@@ -3,6 +3,7 @@ import type { AgentEvent, AppSettings, ApprovalDecision, ChatMessage, Conversati
 import type { ModelProvider, ToolSpec } from './providers/types';
 import { decide, type PolicyOptions } from './tools/policy';
 import type { AgentTool, ApprovalPrompt, ExecFn, ToolContext } from './tools/types';
+import { isExternalTool } from '../shared/connections';
 
 /** Upper bound on model round-trips per user message, so a confused model cannot loop forever. */
 export const MAX_STEPS = 12;
@@ -32,7 +33,10 @@ export const UNTRUSTED_RESULT_TOOLS = new Set(['read_file', 'run_command', 'web_
 /** True once the history holds a result from a tool that returns outside text. */
 export function hasUntrustedContent(messages: ChatMessage[]): boolean {
   const untrustedCalls = new Set(
-    messages.flatMap((message) => message.toolCalls ?? []).filter((call) => UNTRUSTED_RESULT_TOOLS.has(call.name)).map((call) => call.id),
+    messages
+      .flatMap((message) => message.toolCalls ?? [])
+      .filter((call) => UNTRUSTED_RESULT_TOOLS.has(call.name) || isExternalTool(call.name))
+      .map((call) => call.id),
   );
   return messages.some((message) => message.role === 'tool' && message.toolCallId !== undefined && untrustedCalls.has(message.toolCallId));
 }
@@ -176,7 +180,7 @@ export async function executeToolCall(
     if (decision.action === 'ask') {
       const answer = await deps.requestApproval({ ...tool.describe(call.args, ctx), scopeLabel: decision.scopeLabel });
       if (answer === 'deny') return { content: 'The user denied this action.', isError: true };
-      if (answer === 'session') deps.grants.add(decision.grantKey);
+      if (answer === 'session' && decision.grantKey) deps.grants.add(decision.grantKey);
     }
     const output = await tool.run(call.args, ctx);
     if (typeof output === 'string') return { content: output, isError: false };

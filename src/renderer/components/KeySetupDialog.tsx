@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ProviderPreset } from '../../main/providers/registry';
+import type { ProviderPreset } from '../../shared/providers';
 import { describeError, type FriendlyError } from '../../shared/errors';
 import type { PublicSettings, SettingsUpdate } from '../../shared/types';
 import { BotFace } from './BotFace';
@@ -43,8 +43,8 @@ export function KeySetupDialog({ settings, reason, onSave, onClose }: KeySetupDi
   }, [onClose, status.state]);
 
   const preset = presets.find((item) => item.id === providerId);
-  // A generic OpenAI-compatible server may be local (Ollama, vLLM) and need no key.
-  const keyOptional = providerId === 'openai-compatible';
+  // Local servers (Ollama, vLLM) may need no key.
+  const keyOptional = Boolean(preset?.keyOptional);
   const canConnect = status.state !== 'checking' && status.state !== 'connected' && (keyOptional || apiKey.trim().length > 0);
 
   const choose = (next: ProviderPreset) => {

@@ -6,10 +6,17 @@ import { VaultStore } from './vault';
 import { summarizeUsage } from './usage';
 import { runTurn, type TurnDeps } from './agent';
 import { ExecHost } from './exec-host';
-import { ConversationStore, SettingsStore } from './store';
-import { createProvider, PROVIDER_PRESETS, testConnection } from './providers/registry';
+import { ConversationStore, SectionStore, SettingsStore, userDataFile } from './store';
+import { createProvider, testConnection } from './providers/registry';
+import { PROVIDER_PRESETS, presetFor } from '../shared/providers';
 import { ALL_TOOLS } from './tools';
+import { ConnectionManager } from './mcp/manager';
+import { AuthClient } from './auth';
+import { startLocalSignInServer, type LocalServer } from './signin-server';
+import type { AuthResult, AuthState } from '../shared/auth';
 import { createIdentityTool } from './tools/identity';
+import { createReactTool } from './tools/react';
+import { REACTIONS_PROMPT } from '../shared/reactions';
 import { createDelegateTool, delegationPrompt } from './agents/delegate';
 import { identityPrompt } from '../shared/identity';
 import type { ApprovalPrompt } from './tools/types';
@@ -41,12 +48,34 @@ const VOICE_SHORTCUT = 'CommandOrControl+Shift+Space';
 
 const settings = new SettingsStore();
 const conversations = new ConversationStore();
+const sections = new SectionStore();
 const vault = new VaultStore();
 const runs = new Map<string, AbortController>();
 const pendingApprovals = new Map<string, (decision: ApprovalDecision) => void>();
 /** "Allow for this chat" grants, per conversation. Kept in memory only: a restart asks again. */
 const chatGrants = new Map<string, Set<string>>();
 const execHost = new ExecHost();
+/** MCP servers from Settings → Connections. Started on launch and restarted when the list changes. */
+const mcp = new ConnectionManager();
+/** The sign-in server running inside the app, unless GHEBOT_SERVER points at another one. */
+let signInServer: LocalServer | null = null;
+
+/** Starts the app's own sign-in server, or takes over the port if the copy that held it has quit. */
+async function ensureSignInServer(): Promise<boolean> {
+  if (process.env.GHEBOT_SERVER) return false;
+  try {
+    const next = await startLocalSignInServer(userDataFile('accounts.sqlite'));
+    if (next.status === 'started') signInServer?.close();
+    signInServer = next;
+    return true;
+  } catch (error) {
+    console.error('The sign-in server did not start:', error);
+    return false;
+  }
+}
+
+/** Sign-in for the app. Chat stays locked until an account is signed in. */
+const auth = new AuthClient(ensureSignInServer);
 let mainWindow: BrowserWindow | null = null;
 
 function send(channel: string, payload: unknown): void {
@@ -58,7 +87,7 @@ function emit(event: AgentEvent): void {
 }
 
 /** Pauses the agent until the renderer answers the approval dialog. */
-function requestApproval(prompt: ApprovalPrompt & { scopeLabel: string }): Promise<ApprovalDecision> {
+function requestApproval(prompt: ApprovalPrompt & { scopeLabel: string; conversationId?: string }): Promise<ApprovalDecision> {
   const request: ApprovalRequest = { id: crypto.randomUUID(), ...prompt };
   return new Promise((resolve) => {
     pendingApprovals.set(request.id, resolve);
@@ -93,14 +122,19 @@ async function sendMessage(conversationId: string, text: string): Promise<void> 
     const delegateTool = current.delegation
       ? createDelegateTool({ lead: () => deps, emit: (event) => emit({ ...event, conversationId } as AgentEvent) })
       : null;
-    const systemPrompt = [current.systemPrompt, identity, delegateTool ? delegationPrompt() : ''].filter(Boolean).join('\n\n');
+    const reactTool = current.general.reactions
+      ? createReactTool(conversation, (messageId, emoji) => emit({ type: 'reaction', conversationId, messageId, emoji }))
+      : null;
+    const systemPrompt = [current.systemPrompt, identity, delegateTool ? delegationPrompt() : '', reactTool ? REACTIONS_PROMPT : '']
+      .filter(Boolean)
+      .join('\n\n');
     const deps: TurnDeps = {
       provider: createProvider(current.provider),
       settings: { ...current, systemPrompt },
-      tools: [...ALL_TOOLS, identityTool, ...(delegateTool ? [delegateTool] : [])],
+      tools: [...ALL_TOOLS, ...mcp.tools(current.connections), identityTool, ...(delegateTool ? [delegateTool] : []), ...(reactTool ? [reactTool] : [])],
       grants: grantsFor(conversationId),
       exec: execHost.run,
-      requestApproval,
+      requestApproval: (prompt) => requestApproval({ ...prompt, conversationId }),
       emit,
     };
     await runTurn(conversation, deps, controller.signal);
@@ -122,8 +156,29 @@ function registerIpc(): void {
     chatGrants.delete(id);
     return conversations.remove(id);
   });
-  ipcMain.handle('conversations:update', (_event, id: string, patch: ConversationPatch) => conversations.update(String(id), patch ?? {}));
-  ipcMain.handle('chat:send', (_event, conversationId: string, text: string) => {
+  ipcMain.handle('conversations:update', async (_event, id: string, patch: ConversationPatch) => {
+    const change = { ...(patch ?? {}) };
+    // A bot can only be filed under a section that exists.
+    if (typeof change.sectionId === 'string' && !(await sections.has(change.sectionId))) delete change.sectionId;
+    return conversations.update(String(id), change);
+  });
+  ipcMain.handle('sections:list', () => sections.list());
+  ipcMain.handle('sections:create', (_event, name: unknown) => sections.create(name));
+  ipcMain.handle('sections:rename', (_event, id: string, name: unknown) => sections.rename(String(id), name));
+  ipcMain.handle('sections:delete', async (_event, id: string) => {
+    await sections.remove(String(id));
+    await conversations.clearSection(String(id));
+  });
+  ipcMain.handle('auth:state', (): Promise<AuthState> => auth.state());
+  ipcMain.handle('auth:signin', (_event, email: unknown, password: unknown): Promise<AuthResult> =>
+    auth.signIn(String(email ?? ''), String(password ?? '')),
+  );
+  ipcMain.handle('auth:signup', (_event, email: unknown, password: unknown): Promise<AuthResult> =>
+    auth.signUp(String(email ?? ''), String(password ?? '')),
+  );
+  ipcMain.handle('auth:signout', () => auth.signOut());
+  ipcMain.handle('chat:send', async (_event, conversationId: string, text: string) => {
+    if (!(await auth.token())) throw new Error('Sign in to chat.');
     if (typeof text !== 'string' || !text.trim()) throw new Error('Message is empty.');
     if (runs.has(conversationId)) throw new Error('This chat is already running. Stop it first.');
     // Fire and forget: progress and errors arrive as agent:event messages.
@@ -132,6 +187,13 @@ function registerIpc(): void {
   ipcMain.handle('chat:stop', (_event, conversationId: string) => runs.get(conversationId)?.abort());
 
   ipcMain.handle('settings:get', async () => settings.toPublic(await settings.load()));
+  ipcMain.handle('connections:save', async (_event, input: unknown) => {
+    const saved = await settings.saveConnections(input);
+    const runtime = await settings.runtimeConnections();
+    const states = await mcp.reload(runtime.connections, runtime.tokens);
+    return { settings: saved.settings, states };
+  });
+  ipcMain.handle('connections:states', () => mcp.statesList());
   ipcMain.handle('settings:update', async (_event, update: SettingsUpdate) => {
     const saved = await settings.update(update);
     await applyGeneral(saved.general);
@@ -147,7 +209,7 @@ function registerIpc(): void {
   });
   ipcMain.handle('providers:presets', () => PROVIDER_PRESETS);
   ipcMain.handle('providers:test', async (_event, candidate: { providerId?: unknown; baseUrl?: unknown; apiKey?: unknown }) => {
-    const preset = PROVIDER_PRESETS.find((item) => item.id === candidate?.providerId);
+    const preset = typeof candidate?.providerId === 'string' ? presetFor(candidate.providerId) : undefined;
     if (!preset) return { ok: false, error: 'Unknown provider.' };
     const baseUrl = typeof candidate.baseUrl === 'string' && /^https?:\/\//.test(candidate.baseUrl) ? candidate.baseUrl : preset.baseUrl;
     const apiKey = typeof candidate.apiKey === 'string' ? candidate.apiKey.trim() : undefined;
@@ -195,7 +257,9 @@ function createWindow(): void {
     height: 800,
     minWidth: 800,
     minHeight: 560,
-    title: 'Agent Desk',
+    title: 'ghebot',
+    // Shown on X11 and in some docks. GNOME on Wayland reads the icon from ghebot.desktop instead.
+    icon: path.join(app.getAppPath(), 'resources', 'icon.png'),
     // Frameless: the renderer draws its own title area and window controls.
     frame: false,
     backgroundColor: '#121212',
@@ -229,8 +293,11 @@ async function applyGeneral(general: { spellcheck: boolean }): Promise<void> {
 
 app.whenReady().then(async () => {
   registerIpc();
+  void ensureSignInServer();
   createWindow();
   await applyGeneral((await settings.load()).general);
+  const runtime = await settings.runtimeConnections();
+  void mcp.reload(runtime.connections, runtime.tokens);
   // Push-to-talk: the renderer starts or stops recording when this fires.
   globalShortcut.register(VOICE_SHORTCUT, () => send('voice:toggle', null));
   app.on('activate', () => {
@@ -241,6 +308,8 @@ app.whenReady().then(async () => {
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   execHost.dispose();
+  mcp.stopAll();
+  signInServer?.close();
 });
 
 app.on('window-all-closed', () => {

@@ -33,9 +33,12 @@ export function TopBar({ conversationId, title, avatar, onCustomize, running, mo
   return (
     <header className="topbar drag" onDoubleClick={(event) => event.target === event.currentTarget && control('maximize')}>
       <div className="topbar-spacer" />
-      <button className="title-pill no-drag" title="Customize this chat's name and avatar" onClick={onCustomize} disabled={!conversationId}>
+      <button className="title-pill no-drag" title="Customize this bot's name, avatar and job" onClick={onCustomize} disabled={!conversationId}>
         {conversationId && <Avatar seed={conversationId} label={title} look={avatar} size={24} defaultToBot active={running} />}
-        <span className="title-pill-text">{title}</span>
+        <span className="title-pill-stack">
+          <span className="title-pill-text">{title}</span>
+          {conversationId && <span className={`title-status ${running ? 'on' : ''}`}>{running ? '● On it' : '● Idle'}</span>}
+        </span>
       </button>
       <div className="topbar-right">
         <button className={`pill-button no-drag mode-${mode}`} onClick={onOpenSettings} title={`${model} · permission mode: ${MODE_LABEL[mode]} (opens Settings)`}>

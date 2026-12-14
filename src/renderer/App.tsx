@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AgentEvent,
   ApprovalDecision,
@@ -15,8 +15,15 @@ import { CustomizePanel, type CustomizeTarget } from './components/CustomizePane
 import { Composer } from './components/Composer';
 import { KeySetupDialog } from './components/KeySetupDialog';
 import { describeError } from '../shared/errors';
+import { presetFor } from '../shared/providers';
+import type { UseCase } from '../shared/useCases';
+import type { BotSection } from '../shared/sections';
 import type { LiveDelegation } from './components/DelegationCard';
 import { SettingsWindow, type SettingsPane } from './components/SettingsWindow';
+import { NewBotDialog, type NewBotInput } from './components/NewBotDialog';
+import { BotHub } from './components/BotHub';
+import { AuthScreen } from './components/AuthScreen';
+import type { AuthState } from '../shared/auth';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { useVoice } from './useVoice';
@@ -29,12 +36,13 @@ const ONBOARDED_KEY = 'agent-desk.onboarded';
  */
 function needsKey(settings: PublicSettings, sending = false): boolean {
   if (settings.provider.hasApiKey) return false;
-  if (settings.provider.providerId !== 'openai-compatible') return true;
+  if (!presetFor(settings.provider.providerId)?.keyOptional) return true;
   return !sending && localStorage.getItem(ONBOARDED_KEY) !== '1';
 }
 
 export function App() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [sections, setSections] = useState<BotSection[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState('');
@@ -48,8 +56,12 @@ export function App() {
   const [customizing, setCustomizing] = useState<'chat' | 'profile' | null>(null);
   /** Helper runs in the open chat, by delegate call id. Cleared when switching chats; finished runs are read from the saved result. */
   const [delegations, setDelegations] = useState<Record<string, LiveDelegation>>({});
+  const [creatingBot, setCreatingBot] = useState(false);
+  const [hubOpen, setHubOpen] = useState(false);
   const [keySetup, setKeySetup] = useState<'welcome' | 'missing' | 'rejected' | null>(null);
   const [appInfo, setAppInfo] = useState({ platform: 'linux', userName: 'You' });
+  /** null until the session is checked. Until someone is signed in, only the sign-in screen shows. */
+  const [authState, setAuthState] = useState<AuthState | null>(null);
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeId;
 
@@ -88,6 +100,8 @@ export function App() {
     loaded.current = true;
     void (async () => {
       setAppInfo(await window.agent.getAppInfo());
+      setAuthState(await window.agent.getAuthState());
+      setSections(await window.agent.listSections());
       const loadedSettings = await window.agent.getSettings();
       setSettings(loadedSettings);
       if (needsKey(loadedSettings)) setKeySetup('welcome');
@@ -145,6 +159,9 @@ export function App() {
               ? { ...current, [event.callId]: { ...current[event.callId], status: event.status, streaming: '', answer: event.answer } }
               : current,
           );
+          break;
+        case 'reaction':
+          setMessages((current) => current.map((message) => (message.id === event.messageId ? { ...message, reaction: event.emoji } : message)));
           break;
         case 'error':
           // Stopping a reply is not a failure worth a card.
@@ -236,6 +253,15 @@ export function App() {
     if (picked) await saveSettings({ workspace: picked });
   };
 
+  /** Makes a bot with the name and avatar chosen in the dialog, and opens its chat. */
+  const createBot = async ({ name, avatar }: NewBotInput) => {
+    const conversation = await window.agent.createConversation();
+    await window.agent.updateConversation(conversation.id, { title: name, avatar });
+    await refreshList();
+    await openConversation(conversation.id);
+    setCreatingBot(false);
+  };
+
   const deleteConversation = async (id: string) => {
     await window.agent.deleteConversation(id);
     await refreshList();
@@ -246,16 +272,51 @@ export function App() {
     }
   };
 
+  const waitingIds = useMemo(() => new Set(approvals.map((request) => request.conversationId).filter((id): id is string => Boolean(id))), [approvals]);
+
   const active = conversations.find((conversation) => conversation.id === activeId);
-  const title = active?.title ?? 'New chat';
+  const title = active?.title ?? 'New bot';
   const running = activeId ? runningIds.has(activeId) : false;
   const profile = settings?.profile;
   const userName = profile?.name || appInfo.userName;
 
-  const updateChat = async (patch: ConversationPatch) => {
-    if (!activeId) return;
-    const updated = await window.agent.updateConversation(activeId, patch);
+  const updateBot = async (id: string, patch: ConversationPatch) => {
+    const updated = await window.agent.updateConversation(id, patch);
     if (updated) setConversations((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+  };
+
+  /** Names this bot after a use case, sets its job and puts the starter prompt in the composer. Nothing is sent. */
+  const startUseCase = async (useCase: UseCase) => {
+    if (!activeId) return;
+    await updateBot(activeId, { title: useCase.title, identity: { ...active?.identity, job: useCase.job } });
+    setDraft(useCase.prompt);
+  };
+
+  const createSection = async (): Promise<BotSection | undefined> => {
+    try {
+      const section = await window.agent.createSection('');
+      setSections((list) => [...list, section]);
+      return section;
+    } catch (sectionError) {
+      setError(sectionError instanceof Error ? sectionError.message : String(sectionError));
+      return undefined;
+    }
+  };
+
+  const renameSection = async (id: string, name: string) => {
+    const renamed = await window.agent.renameSection(id, name);
+    if (renamed) setSections((list) => list.map((section) => (section.id === id ? renamed : section)));
+  };
+
+  /** The bots in it move out of the section; none are deleted. */
+  const deleteSection = async (id: string) => {
+    await window.agent.deleteSection(id);
+    setSections((list) => list.filter((section) => section.id !== id));
+    await refreshList();
+  };
+
+  const updateChat = async (patch: ConversationPatch) => {
+    if (activeId) await updateBot(activeId, patch);
   };
 
   const customizeTarget: CustomizeTarget | null =
@@ -272,21 +333,56 @@ export function App() {
         ? { kind: 'profile', seed: 'user', name: profile?.name ?? '', namePlaceholder: appInfo.userName, avatar: profile?.avatar }
         : null;
 
+  if (authState && !authState.signedIn) {
+    return <AuthScreen state={authState} onSignedIn={setAuthState} />;
+  }
+
   return (
     <div className={`app platform-${appInfo.platform} ${customizeTarget ? 'with-panel' : ''}`}>
       <Sidebar
-        conversations={conversations}
+        bots={conversations}
+        sections={sections}
+        onMoveBot={(id, sectionId) => void updateBot(id, { sectionId })}
+        onCreateSection={createSection}
+        onRenameSection={(id, name) => void renameSection(id, name)}
+        onDeleteSection={(id) => void deleteSection(id)}
         activeId={activeId}
         runningIds={runningIds}
         userName={userName}
         userAvatar={profile?.avatar}
         onOpenProfile={() => setCustomizing((current) => (current === 'profile' ? null : 'profile'))}
-        onSelect={(id) => void openConversation(id)}
-        onNew={() => void newChat()}
+        onSelect={(id) => {
+          setHubOpen(false);
+          void openConversation(id);
+        }}
+        onNew={() => setCreatingBot(true)}
+        hubOpen={hubOpen}
+        onSignOut={async () => {
+          await window.agent.signOut();
+          setAuthState(await window.agent.getAuthState());
+        }}
+        onToggleHub={() => setHubOpen((open) => !open)}
         onDelete={(id) => void deleteConversation(id)}
+        onRename={(id, name) => void updateBot(id, { title: name })}
+        onTogglePin={(id, pinned) => void updateBot(id, { pinned })}
         onOpenSettings={() => setShowSettings('general')}
       />
       <main className="main">
+        {hubOpen ? (
+          <BotHub
+            bots={conversations}
+            activeId={activeId}
+            runningIds={runningIds}
+            waitingIds={waitingIds}
+            onOpen={(id) => {
+              setHubOpen(false);
+              void openConversation(id);
+            }}
+            onMove={(id, slot) => void updateBot(id, { hubSlot: slot })}
+            onNew={() => setCreatingBot(true)}
+            showWindowControls={appInfo.platform !== 'darwin'}
+          />
+        ) : (<>
         <TopBar
           conversationId={activeId}
           title={title}
@@ -299,6 +395,7 @@ export function App() {
           onOpenSettings={() => setShowSettings('general')}
         />
         <ChatView
+          onUseCase={(useCase) => void startUseCase(useCase)}
           conversationId={activeId}
           title={title}
           messages={messages}
@@ -316,7 +413,7 @@ export function App() {
         />
         <Composer
           value={draft}
-          placeholder={title === 'New chat' ? 'Message Agent Desk' : `Message ${title}`}
+          placeholder={title === 'New bot' ? 'Message Agent Desk' : `Message ${title}`}
           running={running}
           recording={voice.recording}
           transcribing={voice.busy}
@@ -328,6 +425,7 @@ export function App() {
           onPickWorkspace={() => void pickWorkspace()}
           onOpenSettings={() => setShowSettings('general')}
         />
+</>)}
       </main>
       {customizeTarget && (
         <CustomizePanel
@@ -362,8 +460,9 @@ export function App() {
         />
       )}
       {showSettings && settings && (
-        <SettingsWindow settings={settings} initialPane={showSettings} onSave={saveSettings} onClose={() => setShowSettings(null)} />
+        <SettingsWindow settings={settings} initialPane={showSettings} onSave={saveSettings} onSettingsChange={setSettings} onClose={() => setShowSettings(null)} />
       )}
+      {creatingBot && <NewBotDialog onCreate={createBot} onClose={() => setCreatingBot(false)} />}
     </div>
   );
 }

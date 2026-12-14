@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ProviderPreset } from '../../main/providers/registry';
+import type { ProviderPreset } from '../../shared/providers';
 import { AUTO_REVIEW_LABELS, AUTO_REVIEW_TOOLS, MAX_AUTO_REVIEW_RULES, type AutoReviewRule, type AutoReviewTool } from '../../shared/autoReview';
 import type { Appearance, PermissionMode, PublicSettings, SettingsUpdate, UsageSummary, UsageTotals, VaultEntry } from '../../shared/types';
 import { HELPER_BOTS } from '../../shared/bots';
 import { isSelectOpen, Select } from './Select';
 import { Switch } from './Switch';
 import { MAX_VAULT_ENTRIES, MAX_VAULT_VALUE } from '../../shared/vault';
+import { MAX_CONNECTIONS, type ConnectionState, type ConnectionTransport, type PublicConnection } from '../../shared/connections';
+import { CATALOG_CATEGORIES, CONNECTION_CATALOG, type CatalogCategory, type CatalogEntry } from '../../shared/connectionCatalog';
+import { ConnectionIcon } from '../connectionIcons';
+import type { ConnectionInput } from '../../shared/api';
+import { SearchIcon } from './Icons';
 
-export type SettingsPane = 'general' | 'auto-review' | 'vault' | 'usage' | 'model';
+export type SettingsPane = 'general' | 'auto-review' | 'vault' | 'connections' | 'usage' | 'model';
 
 const PANES: Array<{ id: SettingsPane; label: string; hint: string }> = [
   { id: 'general', label: 'General', hint: 'Appearance, spelling, microphone and the GPU' },
   { id: 'auto-review', label: 'Auto-review', hint: 'Rules for which actions ask you first' },
   { id: 'vault', label: 'Vault', hint: 'Named secrets, kept encrypted' },
-  { id: 'usage', label: 'Usage', hint: 'Tokens used by chats and helper bots' },
+  { id: 'connections', label: 'Connections', hint: 'Connect apps and tools. Changes save at once, and every tool call asks you first.' },
+  { id: 'usage', label: 'Usage', hint: 'Tokens used by bots and their helpers' },
   { id: 'model', label: 'Model & workspace', hint: 'Provider, key, folder and permissions' },
 ];
 
@@ -21,11 +27,13 @@ interface SettingsWindowProps {
   settings: PublicSettings;
   initialPane?: SettingsPane;
   onSave(update: SettingsUpdate): Promise<boolean>;
+  /** Settings saved by a pane on its own (Connections), so the window's copy stays current. */
+  onSettingsChange(settings: PublicSettings): void;
   onClose(): void;
 }
 
 /** Settings in panes, laid out like Grok Bot's: a list of panes on the left, the chosen one on the right. */
-export function SettingsWindow({ settings, initialPane = 'general', onSave, onClose }: SettingsWindowProps) {
+export function SettingsWindow({ settings, initialPane = 'general', onSave, onClose, onSettingsChange }: SettingsWindowProps) {
   const [pane, setPane] = useState<SettingsPane>(initialPane);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,8 +81,14 @@ export function SettingsWindow({ settings, initialPane = 'general', onSave, onCl
       }}
     >
       <div className="modal settings-window" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(event) => event.stopPropagation()}>
-        <nav className="settings-nav" aria-label="Settings panes">
+        <header className="settings-top">
           <h2 id="settings-title">Settings</h2>
+          <button className="circle-button small" title="Close settings" aria-label="Close settings" onClick={onClose}>
+            ×
+          </button>
+        </header>
+
+        <nav className="settings-pills" aria-label="Settings panes">
           {PANES.map((item) => (
             <button key={item.id} className={`settings-pane-button ${item.id === pane ? 'active' : ''}`} aria-current={item.id === pane} onClick={() => setPane(item.id)}>
               {item.label}
@@ -88,9 +102,6 @@ export function SettingsWindow({ settings, initialPane = 'general', onSave, onCl
               <h3>{current.label}</h3>
               <p className="muted small">{current.hint}</p>
             </div>
-            <button className="circle-button small" title="Close settings" aria-label="Close settings" onClick={onClose}>
-              ×
-            </button>
           </header>
 
           <div className="settings-body">
@@ -106,11 +117,13 @@ export function SettingsWindow({ settings, initialPane = 'general', onSave, onCl
             )}
             {pane === 'auto-review' && <AutoReviewPane rules={rules} onChange={setRules} />}
             {pane === 'vault' && <VaultPane />}
+            {pane === 'connections' && <ConnectionsPane settings={settings} onSettingsChange={onSettingsChange} />}
             {pane === 'usage' && <UsagePane />}
             {pane === 'model' && <ModelPane settings={settings} onSave={save} onClose={onClose} />}
           </div>
 
-          {pane !== 'vault' && pane !== 'usage' && pane !== 'model' && (
+          {/* Panes with their own save button (Model, Connections) or nothing to save (Vault, Usage) skip this footer. */}
+          {(pane === 'general' || pane === 'auto-review') && (
             <footer className="settings-footer">
               {error && <span className="settings-error" role="alert">{error}</span>}
               <button className="pill-button" onClick={onClose}>Cancel</button>
@@ -170,6 +183,14 @@ function GeneralPane({
           ]}
         />
       </div>
+
+      <SettingRow
+        title="Emoji reactions"
+        hint="Bots react to your messages with one emoji, only when it fits."
+        label="Emoji reactions"
+        checked={general.reactions}
+        onChange={(reactions) => onChange({ reactions })}
+      />
 
       <SettingRow
         title="Check spelling while typing"
@@ -403,14 +424,14 @@ function UsagePane() {
         </tbody>
       </table>
 
-      <h4>Chats</h4>
+      <h4>Bots</h4>
       {usage.chats.length === 0 ? (
         <p className="muted small">No token counts yet.</p>
       ) : (
         <table className="usage-table">
           <thead>
             <tr>
-              <th>Chat</th>
+              <th>Bot</th>
               <th>Input</th>
               <th>Output</th>
             </tr>
@@ -434,7 +455,7 @@ function Stat({ label, totals, value }: { label: string; totals: UsageTotals; va
   return (
     <div className="usage-stat">
       <span className="muted small">{label}</span>
-      <strong>{totals.reported ? value.toLocaleString() : 'not reported'}</strong>
+      <strong className={totals.reported ? undefined : 'usage-stat-empty'}>{totals.reported ? value.toLocaleString() : 'not reported'}</strong>
     </div>
   );
 }
@@ -570,6 +591,306 @@ function ModelPane({ settings, onSave, onClose }: { settings: PublicSettings; on
         <button type="submit" className="pill-button primary" disabled={saving}>Save</button>
       </div>
     </form>
+  );
+}
+
+const statesById = (states: ConnectionState[]): Record<string, ConnectionState> => Object.fromEntries(states.map((state) => [state.id, state]));
+
+function statusText(state: ConnectionState | undefined): { text: string; tone: 'ok' | 'error' | 'muted' } {
+  if (!state) return { text: 'Not started', tone: 'muted' };
+  if (state.state === 'ready') return { text: `Connected · ${state.tools} ${state.tools === 1 ? 'tool' : 'tools'}`, tone: 'ok' };
+  if (state.state === 'connecting') return { text: 'Connecting…', tone: 'muted' };
+  if (state.state === 'error') return { text: state.error ?? 'Could not connect.', tone: 'error' };
+  return { text: 'Off', tone: 'muted' };
+}
+
+/** What gets saved for a connection. Leaving out the token keeps the stored one. */
+const asInput = ({ hasToken: _stored, ...connection }: PublicConnection): ConnectionInput => connection;
+
+/** The part of a catalog entry being set up: a folder, a token, or both. */
+interface SetupDraft {
+  entry: CatalogEntry;
+  path: string;
+  token: string;
+}
+
+/**
+ * Apps and tools from MCP servers, laid out like Grok Bot's Connect apps: your connections, then a searchable
+ * catalog with a Connect button on each card. Every change saves at once and restarts only the servers it touches.
+ */
+function ConnectionsPane({ settings, onSettingsChange }: { settings: PublicSettings; onSettingsChange(settings: PublicSettings): void }) {
+  const [list, setList] = useState<PublicConnection[]>(settings.connections);
+  const [states, setStates] = useState<Record<string, ConnectionState>>({});
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<CatalogCategory | 'all'>('all');
+  const [setup, setSetup] = useState<SetupDraft | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tokenDrafts, setTokenDrafts] = useState<Record<string, string>>({});
+  const [custom, setCustom] = useState({ open: false, name: '', transport: 'stdio' as ConnectionTransport, target: '', token: '' });
+
+  useEffect(() => {
+    void window.agent.getConnectionStates().then((current) => setStates(statesById(current)));
+  }, []);
+
+  /** Saves the whole list. `busy` names the card that shows "Connecting…" meanwhile. */
+  const persist = async (next: ConnectionInput[], busy: string): Promise<boolean> => {
+    setBusyId(busy);
+    setError(null);
+    try {
+      const result = await window.agent.saveConnections(next);
+      setList(result.settings.connections);
+      onSettingsChange(result.settings);
+      setStates(statesById(result.states));
+      return true;
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : String(saveError));
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const connectEntry = async (entry: CatalogEntry, folder: string, token: string) => {
+    const id = crypto.randomUUID();
+    const connection: ConnectionInput =
+      entry.transport === 'stdio'
+        ? { id, name: entry.name, transport: 'stdio', command: entry.command, args: (entry.args ?? []).map((arg) => (arg === '{path}' ? folder : arg)), enabled: true, catalogId: entry.id }
+        : { id, name: entry.name, transport: 'http', url: entry.url, enabled: true, catalogId: entry.id, ...(token.trim() ? { token: token.trim() } : {}) };
+    if (await persist([...list.map(asInput), connection], entry.id)) setSetup(null);
+  };
+
+  const startConnect = (entry: CatalogEntry) => {
+    if (list.length >= MAX_CONNECTIONS) return setError(`Up to ${MAX_CONNECTIONS} connections.`);
+    if (entry.path || entry.token) setSetup({ entry, path: entry.path ? settings.workspace : '', token: '' });
+    else void connectEntry(entry, '', '');
+  };
+
+  const addCustom = async () => {
+    const address = custom.target.trim();
+    if (!custom.name.trim()) return setError('Give the connection a name.');
+    if (list.length >= MAX_CONNECTIONS) return setError(`Up to ${MAX_CONNECTIONS} connections.`);
+    if (custom.transport === 'stdio' && !address) return setError('Enter the command that starts the server.');
+    if (custom.transport === 'http' && !/^https?:\/\/\S+$/.test(address)) return setError('The address must start with http:// or https://.');
+    const id = crypto.randomUUID();
+    const [command, ...args] = address.split(/\s+/);
+    const connection: ConnectionInput =
+      custom.transport === 'stdio'
+        ? { id, name: custom.name.trim(), transport: 'stdio', command, args, enabled: true }
+        : { id, name: custom.name.trim(), transport: 'http', url: address, enabled: true, ...(custom.token.trim() ? { token: custom.token.trim() } : {}) };
+    if (await persist([...list.map(asInput), connection], id)) setCustom({ open: false, name: '', transport: 'stdio', target: '', token: '' });
+  };
+
+  const added = new Set(list.map((item) => item.catalogId).filter(Boolean));
+  const connected = list.filter((item) => states[item.id]?.state === 'ready').length;
+  const needle = query.trim().toLowerCase();
+  const matches = CONNECTION_CATALOG.filter(
+    (entry) =>
+      (category === 'all' || entry.category === category) &&
+      (!needle || entry.name.toLowerCase().includes(needle) || entry.description.toLowerCase().includes(needle)),
+  );
+  const sections: Array<{ title: string; entries: CatalogEntry[] }> =
+    needle || category !== 'all'
+      ? [{ title: needle ? 'Results' : CATALOG_CATEGORIES[category as CatalogCategory], entries: matches }]
+      : [
+          { title: 'Recommended for you', entries: matches.filter((entry) => entry.recommended) },
+          ...(Object.keys(CATALOG_CATEGORIES) as CatalogCategory[]).map((key) => ({
+            title: CATALOG_CATEGORIES[key],
+            entries: matches.filter((entry) => entry.category === key && !entry.recommended),
+          })),
+        ].filter((section) => section.entries.length > 0);
+
+  const card = (entry: CatalogEntry) => {
+    const isAdded = added.has(entry.id);
+    const isSetup = setup?.entry.id === entry.id;
+    return (
+      <div key={entry.id} className={`app-card ${isSetup ? 'expanded' : ''}`}>
+        <div className="app-card-main">
+          <ConnectionIcon name={entry.name} catalogId={entry.id} size={40} />
+          <div className="app-text">
+            <strong>{entry.name}</strong>
+            <span title={entry.description}>{entry.description}</span>
+            {entry.needs && <em>Needs {entry.needs}</em>}
+          </div>
+          <button
+            type="button"
+            className="pill-button app-connect"
+            disabled={isAdded || busyId !== null || isSetup}
+            onClick={() => startConnect(entry)}
+          >
+            {busyId === entry.id ? 'Connecting…' : isAdded ? 'Added' : 'Connect'}
+          </button>
+        </div>
+        {isSetup && setup && (
+          <div className="app-setup">
+            {entry.path && (
+              <label className="side-field">
+                <span>{entry.path.label}</span>
+                <input value={setup.path} onChange={(event) => setSetup({ ...setup, path: event.target.value })} />
+              </label>
+            )}
+            {entry.token && (
+              <label className="side-field">
+                <span>
+                  {entry.token.label}
+                  {entry.token.url && (
+                    <>
+                      {' · '}
+                      <a href={entry.token.url} target="_blank" rel="noreferrer">Create one</a>
+                    </>
+                  )}
+                </span>
+                <input type="password" autoComplete="off" value={setup.token} onChange={(event) => setSetup({ ...setup, token: event.target.value })} />
+              </label>
+            )}
+            <div className="connection-actions">
+              <button type="button" className="pill-button" onClick={() => setSetup(null)}>Cancel</button>
+              <button
+                type="button"
+                className="pill-button primary"
+                disabled={busyId !== null || (entry.path && !setup.path.trim()) || (entry.token?.required && !setup.token.trim()) || false}
+                onClick={() => void connectEntry(entry, setup.path.trim(), setup.token)}
+              >
+                {busyId === entry.id ? 'Connecting…' : 'Connect'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="settings-section connections-pane">
+      <div className="apps-toolbar">
+        <label className="apps-search">
+          <SearchIcon size={16} />
+          <input placeholder="Search apps and tools" aria-label="Search apps and tools" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <span className="apps-count">{connected} connected</span>
+      </div>
+      <div className="apps-filters" role="tablist" aria-label="Categories">
+        {(['all', ...Object.keys(CATALOG_CATEGORIES)] as Array<CatalogCategory | 'all'>).map((key) => (
+          <button key={key} type="button" role="tab" aria-selected={category === key} className={`apps-filter ${category === key ? 'active' : ''}`} onClick={() => setCategory(key)}>
+            {key === 'all' ? 'All' : CATALOG_CATEGORIES[key]}
+          </button>
+        ))}
+      </div>
+      {error && <p className="settings-error" role="alert">{error}</p>}
+
+      {list.length > 0 && (
+        <section className="apps-section">
+          <h4>Your connections</h4>
+          {list.map((item) => {
+            const status = statusText(busyId === item.id ? { id: item.id, state: 'connecting', tools: 0 } : states[item.id]);
+            return (
+              <div key={item.id} className="connection-card">
+                <div className="connection-head">
+                  <ConnectionIcon name={item.name} catalogId={item.catalogId} detail={`${item.url ?? ''} ${item.command ?? ''} ${(item.args ?? []).join(' ')}`} size={30} />
+                  <div className="connection-title">
+                    <span className="setting-row-title">{item.name}</span>
+                    <span className={`connection-status ${status.tone}`} title={status.text}>{status.text}</span>
+                  </div>
+                  <Switch
+                    checked={item.enabled}
+                    aria-label={`Use ${item.name}`}
+                    disabled={busyId !== null}
+                    onChange={(on) => void persist(list.map((other) => (other.id === item.id ? { ...asInput(other), enabled: on } : asInput(other))), item.id)}
+                  />
+                  <button
+                    type="button"
+                    className="circle-button small"
+                    title={`Remove ${item.name}`}
+                    aria-label={`Remove ${item.name}`}
+                    disabled={busyId !== null}
+                    onClick={() => window.confirm(`Remove ${item.name}? Its saved token is deleted too.`) && void persist(list.filter((other) => other.id !== item.id).map(asInput), item.id)}
+                  >
+                    ×
+                  </button>
+                </div>
+                {item.transport === 'http' && (
+                  <label className="side-field">
+                    <span>Token</span>
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      placeholder={item.hasToken ? 'Saved. Type a new one to replace it.' : 'None'}
+                      value={tokenDrafts[item.id] ?? ''}
+                      onChange={(event) => setTokenDrafts({ ...tokenDrafts, [item.id]: event.target.value })}
+                      onBlur={() => {
+                        const token = tokenDrafts[item.id]?.trim();
+                        if (!token) return;
+                        setTokenDrafts({ ...tokenDrafts, [item.id]: '' });
+                        void persist(list.map((other) => (other.id === item.id ? { ...asInput(other), token } : asInput(other))), item.id);
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {sections.map((section) => (
+        <section key={section.title} className="apps-section">
+          <h4>{section.title}</h4>
+          <div className="app-grid">{section.entries.map(card)}</div>
+        </section>
+      ))}
+      {sections.length === 0 && <p className="muted">No apps match.</p>}
+
+      <section className="apps-section">
+        <h4>Custom server</h4>
+        {!custom.open ? (
+          <button type="button" className="pill-button apps-custom-button" onClick={() => setCustom({ ...custom, open: true })}>
+            Add an MCP server by hand
+          </button>
+        ) : (
+          <div className="connection-card connection-form">
+            <div className="custom-name-row">
+              <ConnectionIcon name={custom.name || 'New connection'} detail={custom.target} size={40} />
+              <label className="side-field">
+                <span>Name</span>
+                <input value={custom.name} placeholder="e.g. Notes" onChange={(event) => setCustom({ ...custom, name: event.target.value })} />
+              </label>
+            </div>
+            <label className="side-field">
+              <span>Type</span>
+              <Select<ConnectionTransport>
+                aria-label="Connection type"
+                value={custom.transport}
+                onChange={(transport) => setCustom({ ...custom, transport })}
+                options={[
+                  { value: 'stdio', label: 'Local program (stdio)' },
+                  { value: 'http', label: 'Remote address (HTTP)' },
+                ]}
+              />
+            </label>
+            <label className="side-field">
+              <span>{custom.transport === 'stdio' ? 'Command, with its arguments separated by spaces' : 'Server address'}</span>
+              <input
+                value={custom.target}
+                placeholder={custom.transport === 'stdio' ? 'e.g. node /path/to/server.js' : 'https://example.com/mcp'}
+                onChange={(event) => setCustom({ ...custom, target: event.target.value })}
+              />
+            </label>
+            {custom.transport === 'http' && (
+              <label className="side-field">
+                <span>Token (optional)</span>
+                <input type="password" autoComplete="off" value={custom.token} onChange={(event) => setCustom({ ...custom, token: event.target.value })} />
+              </label>
+            )}
+            <div className="connection-actions">
+              <button type="button" className="pill-button" onClick={() => setCustom({ ...custom, open: false })}>Cancel</button>
+              <button type="button" className="pill-button primary" disabled={busyId !== null} onClick={() => void addCustom()}>
+                {busyId && !CONNECTION_CATALOG.some((entry) => entry.id === busyId) ? 'Connecting…' : 'Connect'}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 

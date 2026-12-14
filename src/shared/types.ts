@@ -3,6 +3,9 @@ import type { AvatarStyle } from './avatar';
 import type { DelegationRecord, DelegationStatus, HelperBotId } from './bots';
 import type { ChatIdentity } from './identity';
 import type { AutoReviewRule } from './autoReview';
+import type { Connection, PublicConnection } from './connections';
+import type { HubSlot } from './hub';
+import type { ProviderId } from './providers';
 
 export type { AutoReviewRule, AutoReviewAction, AutoReviewTool } from './autoReview';
 
@@ -33,6 +36,8 @@ export interface ChatMessage {
   delegation?: DelegationRecord;
   /** Present on assistant messages when the provider reported token counts for the reply. */
   usage?: TokenUsage;
+  /** On user messages: the bot's emoji reaction. At most one. */
+  reaction?: string;
 }
 
 export interface TokenUsage {
@@ -51,6 +56,11 @@ export interface ConversationSummary {
   /** Only set when the user named the chat. */
   titleLocked?: boolean;
   identity?: ChatIdentity;
+  /** Pinned bots sort to the top of the sidebar. */
+  pinned?: boolean;
+  /** The sidebar section the bot is filed under. Absent means no section. */
+  sectionId?: string;
+  hubSlot?: HubSlot;
 }
 
 /** Changes from the customise panel or update_identity. A blank title goes back to the automatic one; null resets. */
@@ -58,6 +68,11 @@ export interface ConversationPatch {
   title?: string;
   avatar?: AvatarStyle | null;
   identity?: ChatIdentity | null;
+  pinned?: boolean;
+  /** null takes the bot out of its section. */
+  sectionId?: string | null;
+  /** null sends the bot back to the next free place in the hub. */
+  hubSlot?: HubSlot | null;
 }
 
 export type WindowAction = 'minimize' | 'maximize' | 'close';
@@ -72,9 +87,12 @@ export interface Conversation {
   titleLocked?: boolean;
   avatar?: AvatarStyle;
   identity?: ChatIdentity;
+  pinned?: boolean;
+  sectionId?: string;
+  hubSlot?: HubSlot;
 }
 
-export type ProviderId = 'nvidia-nim' | 'openai-compatible' | 'anthropic';
+export type { ProviderId } from './providers';
 
 export interface ProviderSettings {
   providerId: ProviderId;
@@ -115,10 +133,14 @@ export interface GeneralSettings {
   microphoneId?: string;
   /** Off skips the GPU. Changing it needs a restart. */
   hardwareAcceleration: boolean;
+  /** Bots may react to your messages with one emoji, only when it fits. */
+  reactions: boolean;
 }
 
 export interface AppSettings {
   provider: ProviderSettings;
+  /** MCP servers whose tools the agent can call. Their tokens are kept apart from this list. */
+  connections: Connection[];
   general: GeneralSettings;
   autoReview: AutoReviewRule[];
   workspace: string;
@@ -149,8 +171,9 @@ export interface UsageSummary {
 }
 
 /** What the renderer sees of settings: the key is replaced by a flag. */
-export interface PublicSettings extends Omit<AppSettings, 'provider'> {
+export interface PublicSettings extends Omit<AppSettings, 'provider' | 'connections'> {
   provider: Omit<ProviderSettings, 'apiKey'> & { hasApiKey: boolean };
+  connections: PublicConnection[];
 }
 
 export interface SettingsUpdate {
@@ -174,6 +197,8 @@ export interface ApprovalRequest {
   scopeLabel: string;
   /** The helper bot asking, when it is not the lead agent. */
   agent?: string;
+  /** The bot whose chat asked, so the hub can show it as waiting. */
+  conversationId?: string;
 }
 
 /** once: run this call. session: run it and stop asking for the same scope in this chat. */
@@ -190,6 +215,8 @@ export type AgentEvent =
   | { type: 'delegation-end'; conversationId: string; callId: string; status: Exclude<DelegationStatus, 'running'>; answer: string }
   /** The chat's name, avatar or identity changed during a turn. */
   | { type: 'conversation'; conversationId: string; summary: ConversationSummary }
+  /** The bot reacted to a user message with an emoji. */
+  | { type: 'reaction'; conversationId: string; messageId: string; emoji: string }
   | { type: 'done'; conversationId: string };
 
 export const NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
