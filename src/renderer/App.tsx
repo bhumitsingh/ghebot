@@ -488,7 +488,7 @@ export function App() {
         />
         <Composer
           value={draft}
-          placeholder={title === 'New bot' ? 'Message Agent Desk' : `Message ${title}`}
+          placeholder={title === 'New bot' ? 'Message your new bot' : `Message ${title}`}
           running={running}
           recording={voice.recording}
           transcribing={voice.busy}

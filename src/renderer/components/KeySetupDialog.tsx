@@ -15,7 +15,7 @@ interface KeySetupDialogProps {
 type Status = { state: 'idle' } | { state: 'checking' } | { state: 'failed'; error: FriendlyError } | { state: 'connected' };
 
 const HEADINGS: Record<KeySetupDialogProps['reason'], { title: string; text: string }> = {
-  welcome: { title: 'Welcome to Agent Desk', text: 'Connect a model provider to start chatting. Your key is encrypted and stays on this computer.' },
+  welcome: { title: 'Welcome to ghebot', text: 'Connect a model provider to start chatting. Your key is encrypted and stays on this computer.' },
   missing: { title: 'Add an API key first', text: 'Your provider needs a key before it can answer. Your message is kept in the box.' },
   rejected: { title: 'Your API key was rejected', text: 'Paste a new key, or pick another provider.' },
 };
