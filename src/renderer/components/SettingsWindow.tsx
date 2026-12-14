@@ -231,7 +231,7 @@ function GeneralPane({
       />
       {restartNeeded && (
         <div className="restart-note">
-          <span>Restart Agent Desk to apply the graphics setting.</span>
+          <span>Restart ghebot to apply the graphics setting.</span>
           <button className="pill-button" onClick={onRestart}>Restart now</button>
         </div>
       )}

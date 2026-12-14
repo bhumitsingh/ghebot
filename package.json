@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "description": "Desktop AI agent: chat, local tools with approval, voice input, pluggable model providers",
+  "license": "SEE LICENSE IN EULA.md",
+  "homepage": "https://tracklore.online",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
