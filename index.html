@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ghebot — bots that work on your computer</title>
+<meta name="description" content="Build a crew of bots that run on your own computer. They show every step and ask before they touch anything.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Silkscreen&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07110C}
+a{color:#5CFF8A}a:hover{color:#CFF5D8}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes typeline{from{max-width:0}to{max-width:40ch}}
+@keyframes alert{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ping{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1);opacity:0}}
+@keyframes flick{0%,100%{opacity:1}92%{opacity:1}93%{opacity:.4}94%{opacity:1}97%{opacity:.6}}
+@keyframes mosaic{0%,100%{opacity:.15}50%{opacity:.85}}
+@keyframes floor{from{background-position:0 0}to{background-position:0 80px}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes inview{from{opacity:0;transform:translateY(60px) scale(.96);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes spread{from{letter-spacing:-0.06em;opacity:.2}to{letter-spacing:0.32em;opacity:1}}
+@keyframes corners{from{inset:18%}to{inset:0}}
+@keyframes tomint{from{background-color:#07110C}to{background-color:#DDFBE6}}
+.r1{animation:rise .8s ease-out both}
+.r2{animation:rise .8s .15s ease-out both}
+.r3{animation:rise .8s .3s ease-out both}
+.r4{animation:rise .8s .45s ease-out both}
+.caret{animation:blink 1s step-end infinite}
+.ty{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;animation:typeline 2.4s steps(36) .6s both}
+.ty2{animation-delay:3.2s}.ty3{animation-delay:5.6s}
+.alert{animation:alert 1.2s ease-in-out infinite}
+.fl1{animation:float 5s ease-in-out infinite}
+.fl2{animation:float 6s 1s ease-in-out infinite}
+.mq{animation:marquee 30s linear infinite}
+.spin{animation:spin 14s linear infinite}
+.ping{animation:ping 2.4s ease-out infinite}
+.ping2{animation-delay:1.2s}
+.glow{font-family:Silkscreen,monospace;animation:flick 5s linear infinite}
+.solid{color:#5CFF8A;text-shadow:0 0 18px rgba(92,255,138,.75),0 0 2px #CFF5D8}
+.line{color:transparent;-webkit-text-stroke:1.5px #5CFF8A;text-shadow:0 0 14px rgba(92,255,138,.35)}
+.mz span{animation:mosaic 3s ease-in-out infinite}
+.mz span:nth-child(3n){animation-delay:.7s}.mz span:nth-child(4n+1){animation-delay:1.4s}.mz span:nth-child(5n+2){animation-delay:2.1s}
+.floor{animation:floor 1.2s linear infinite}
+.card{transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-4px)}
+.cta{transition:transform .15s}.cta:hover{transform:translateY(-2px)}
+.prog{transform-origin:left;transform:scaleX(0)}
+@supports (animation-timeline: view()){
+.prog{animation:grow linear both;animation-timeline:scroll(root)}
+.iv{animation:inview linear both;animation-timeline:view();animation-range:entry 0% cover 35%}
+.sp{animation:spread linear both;animation-timeline:view();animation-range:entry 10% cover 50%}
+.cn{animation:corners linear both;animation-timeline:view();animation-range:entry 0% cover 40%}
+.mint{animation:tomint linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
+}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}.ty{max-width:none}.prog{transform:scaleX(1)}}
+</style>
+<style>html{scroll-behavior:smooth}section[id]{scroll-margin-top:34px}</style>
+</head>
+<body>
+<div style="box-sizing: border-box; background: #07110C; color: #CFF5D8; font-family: 'Space Grotesk', sans-serif; overflow-x: clip">
+
+<nav aria-label="Sections" style="position: sticky; top: 0; z-index: 5; height: 34px; display: flex; align-items: stretch; overflow-x: auto; background: rgba(5,12,8,0.92); border-bottom: 1px solid #1C3A2A; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap">
+<a href="#top" style="display: flex; align-items: center; padding: 0 14px; color: #5CFF8A; text-decoration: none">index.page</a>
+<a href="#problem" style="display: flex; align-items: center; padding: 0 14px; color: #8FB8A0; text-decoration: none">problem.section</a>
+<a href="#crew" style="display: flex; align-items: center; padding: 0 14px; color: #8FB8A0; text-decoration: none">crew.section</a>
+<a href="#steps" style="display: flex; align-items: center; padding: 0 14px; color: #8FB8A0; text-decoration: none">build_watch_approve.section</a>
+<a href="#get" style="display: flex; align-items: center; padding: 0 14px; color: #8FB8A0; text-decoration: none">get.section</a>
+<span style="flex: 1"></span>
+<span style="display: flex; align-items: center; padding: 0 14px; color: #8FB8A0">console.log</span>
+<span class="prog" aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #5CFF8A"></span>
+</nav>
+
+<section id="top" style="position: relative; background-image: linear-gradient(#0F2018 1px, transparent 1px), linear-gradient(90deg, #0F2018 1px, transparent 1px); background-size: 64px 64px; padding: 0 0 110px">
+<div style="max-width: 1200px; margin: 0 auto; padding: 22px 24px; display: flex; align-items: center; gap: 24px">
+<span style="font-size: 24px; font-weight: 500; letter-spacing: -0.02em; color: #5CFF8A">ghebot</span>
+<span style="flex: 1"></span>
+<a href="#get" class="cta" style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 8px; background: #5CFF8A; color: #04140A; text-decoration: none; font-weight: 500">Download</a>
+</div>
+<div style="max-width: 1200px; margin: 0 auto; padding: 64px 24px 0; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+<div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+<span class="r1" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8FB8A0">000 · desktop agents that ask first</span>
+<h1 class="r2" style="margin: 0; font-size: clamp(48px, 7vw, 96px); font-weight: 300; line-height: 0.98; letter-spacing: -0.04em; color: #5CFF8A">Bots that work.<br>Proven,<br>not promised.</h1>
+<p class="r3" style="margin: 0; max-width: 520px; font-size: 19px; line-height: 1.5">Build a crew of bots that run on your own computer. They show every step and ask before they touch anything.</p>
+<div class="r4" style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="#get" class="cta" style="display: inline-flex; align-items: center; gap: 14px; height: 52px; padding: 0 6px 0 20px; border-radius: 8px; background: #5CFF8A; color: #04140A; text-decoration: none; font-size: 16px; font-weight: 500">Get ghebot<span style="width: 40px; height: 40px; border-radius: 6px; background: #04140A; color: #5CFF8A; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2"></path></svg></span></a>
+<a href="#steps" class="cta" style="display: inline-flex; align-items: center; height: 52px; padding: 0 20px; border: 1px solid #2B5A40; border-radius: 8px; color: #CFF5D8; text-decoration: none; font-size: 16px">See how it works</a>
+</div>
+</div>
+<div class="r3" style="flex: 1 1 400px; min-width: 0; position: relative">
+<div style="background: #050C08; border: 1px solid #2B5A40; border-radius: 12px; overflow: hidden; font-family: 'JetBrains Mono', monospace; font-size: 13px">
+<div style="display: flex; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid #1C3A2A; color: #8FB8A0"><span>runner · console.log</span><span style="color: #5CFF8A">● live</span></div>
+<div style="padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; line-height: 1.4">
+<div><span style="color: #4E7A62">001</span>&nbsp; <span class="ty">git log --merges --since=7d</span></div>
+<div><span style="color: #4E7A62">002</span>&nbsp; <span class="ty ty2" style="color: #5CFF8A">→ 14 merged PRs found</span></div>
+<div><span style="color: #4E7A62">003</span>&nbsp; <span class="ty ty3">draft release notes ✓</span><span class="caret" style="color: #5CFF8A">▍</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px"><span class="alert" style="padding: 3px 8px; border-radius: 3px; background: #FF4D5E; color: #1A0205; font-size: 11px">APPROVAL_NEEDED</span><span>write_file ~/notes/release.md</span></div>
+</div>
+</div>
+<span class="fl1" style="position: absolute; right: -10px; top: -22px; padding: 6px 10px; border-radius: 6px; background: #5CFF8A; color: #04140A; font-family: 'JetBrains Mono', monospace; font-size: 11px">ASK_FIRST</span>
+<span class="fl2" style="position: absolute; left: -14px; bottom: -20px; padding: 6px 10px; border-radius: 6px; background: #0E2419; border: 1px solid #2B5A40; font-family: 'JetBrains Mono', monospace; font-size: 11px">LOCAL_ONLY</span>
+</div>
+</div>
+</section>
+
+<section id="problem" style="position: relative; padding: 120px 24px; background: radial-gradient(ellipse 50% 30% at 50% 50%, rgba(255,77,94,0.16), transparent 70%), #060E0A">
+<div class="iv" style="position: relative; max-width: 860px; margin: 0 auto; padding: 96px 24px; text-align: center">
+<span class="cn" aria-hidden="true" style="position: absolute; inset: 0; border: 1px solid #1C3A2A">
+<svg width="16" height="16" viewBox="0 0 16 16" style="position: absolute; left: -8px; top: -8px"><path d="M8 0v16M0 8h16" stroke="#5CFF8A" stroke-width="1.5"></path></svg>
+<svg width="16" height="16" viewBox="0 0 16 16" style="position: absolute; right: -8px; top: -8px"><path d="M8 0v16M0 8h16" stroke="#FF4D5E" stroke-width="1.5"></path></svg>
+<svg width="16" height="16" viewBox="0 0 16 16" style="position: absolute; left: -8px; bottom: -8px"><path d="M8 0v16M0 8h16" stroke="#5CFF8A" stroke-width="1.5"></path></svg>
+<svg width="16" height="16" viewBox="0 0 16 16" style="position: absolute; right: -8px; bottom: -8px"><path d="M8 0v16M0 8h16" stroke="#5CFF8A" stroke-width="1.5"></path></svg>
+</span>
+<h2 class="glow" style="margin: 0; font-weight: 400; font-size: clamp(40px, 8vw, 96px); line-height: 1.05; text-transform: uppercase"><span class="solid">The to-do list</span><br><span class="line">keeps</span><br><span class="line">growing</span></h2>
+<p style="margin: 32px auto 0; max-width: 460px; font-size: 17px; line-height: 1.55; color: #A9CDB7">Release notes, inbox triage, research, reports. The repeat work piles up faster than you can clear it.</p>
+</div>
+</section>
+
+<section id="crew" class="mint" style="background: #DDFBE6; color: #04140A; padding: 110px 24px 120px; overflow: hidden">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px">
+<div style="position: relative; display: grid; place-items: center; min-height: 260px">
+<svg class="spin" width="260" height="260" viewBox="0 0 260 260" aria-hidden="true" style="position: absolute"><polygon points="130,6 237,68 237,192 130,254 23,192 23,68" fill="none" stroke="#04140A" stroke-width="1" stroke-dasharray="4 8"></polygon></svg>
+<svg width="150" height="172" viewBox="0 0 150 172" aria-hidden="true" style="position: absolute"><polygon points="75,3 147,44 147,128 75,169 3,128 3,44" fill="#07110C"></polygon><text x="75" y="98" text-anchor="middle" font-family="Silkscreen, monospace" font-size="28" fill="#5CFF8A">gb</text></svg>
+<h2 class="sp" style="position: relative; margin: 0; font-family: 'JetBrains Mono', monospace; font-weight: 400; font-size: clamp(44px, 9vw, 120px); letter-spacing: 0.32em; text-transform: uppercase; mix-blend-mode: difference; color: #DDFBE6; white-space: nowrap">ghebot</h2>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: flex-end">
+<h3 style="margin: 0; max-width: 520px; font-size: clamp(30px, 4vw, 48px); font-weight: 300; letter-spacing: -0.03em; line-height: 1.05">A crew that works while you watch.</h3>
+<p style="margin: 0; max-width: 380px; font-size: 16px; line-height: 1.55; color: #2A4A38">One lead bot takes the job. Helpers split the work. You see every step in one place.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px">
+<div class="card iv" style="min-height: 260px; box-sizing: border-box; padding: 24px; border-radius: 14px; background: #07110C; color: #CFF5D8; display: flex; flex-direction: column; justify-content: space-between">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8FB8A0">changes made without your Allow</span>
+<span class="glow solid" style="font-size: 120px; line-height: 1">0</span>
+</div>
+<div class="card iv" style="min-height: 260px; box-sizing: border-box; padding: 24px; border-radius: 14px; background: #07110C; color: #CFF5D8; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8FB8A0">helper bots on call</span>
+<span aria-hidden="true" style="position: absolute; right: -40px; top: 30px; width: 220px; height: 220px">
+<span class="ping" style="position: absolute; inset: 0; border: 1px solid #5CFF8A; border-radius: 50%"></span>
+<span class="ping ping2" style="position: absolute; inset: 0; border: 1px solid #5CFF8A; border-radius: 50%"></span>
+<span style="position: absolute; inset: 35%; border: 1px solid #2B5A40; border-radius: 50%"></span>
+</span>
+<div style="display: flex; flex-direction: column; gap: 6px; position: relative"><span class="glow solid" style="font-size: 120px; line-height: 1">3</span><span style="font-size: 14px">Researcher · Coder · Reviewer</span></div>
+</div>
+<div class="card iv" style="min-height: 260px; box-sizing: border-box; padding: 24px; border-radius: 14px; background: #5CFF8A; color: #04140A; display: flex; flex-direction: column; justify-content: space-between; background-image: radial-gradient(#04140A 1.4px, transparent 1.6px); background-size: 14px 14px">
+<span style="align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 3px 6px; background: #5CFF8A">where your chats live</span>
+<span style="align-self: flex-start; font-size: 40px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; padding: 6px 10px; background: #5CFF8A">Your computer.</span>
+</div>
+</div>
+</div>
+</section>
+
+<section id="steps" style="background: #07110C; padding: 110px 24px 40px">
+<div style="max-width: 1100px; margin: 0 auto">
+<span style="display: block; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8FB8A0; padding-bottom: 28px">003 · how it works</span>
+
+<article style="position: sticky; top: 64px; height: 440px; margin-bottom: 40px; border-radius: 16px; overflow: hidden; border: 1px solid #2B5A40; background: #0A1A12">
+<div class="mz" aria-hidden="true" style="position: absolute; right: 0; top: 0; bottom: 0; width: 55%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr))"><span style="background: #1E5A3A"></span><span style="background: #5CFF8A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #5CFF8A"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #5CFF8A"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #5CFF8A"></span><span style="background: #0E2419"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #1E5A3A"></span><span style="background: #5CFF8A"></span><span style="background: #0E2419"></span><span style="background: #2B8A55"></span><span style="background: #12281D"></span><span style="background: #5CFF8A"></span><span style="background: #5CFF8A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #5CFF8A"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #1E5A3A"></span><span style="background: #5CFF8A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #1E5A3A"></span><span style="background: #5CFF8A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #5CFF8A"></span><span style="background: #0E2419"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #5CFF8A"></span></div>
+<div style="position: relative; height: 100%; box-sizing: border-box; max-width: 520px; padding: 40px; display: flex; flex-direction: column; gap: 18px; background: linear-gradient(90deg, #0A1A12 70%, transparent)">
+<span style="align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 8px; border-radius: 4px; background: #5CFF8A; color: #04140A">01 · BUILD</span>
+<h3 style="margin: 0; font-size: 36px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.1">Name a bot. Give it a job.</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A9CDB7">Pick a model and the tools it may use: files, the terminal, the web, or any connection you add. Each bot gets its own chat.</p>
+</div>
+</article>
+
+<article style="position: sticky; top: 84px; height: 440px; margin-bottom: 40px; border-radius: 16px; overflow: hidden; border: 1px solid #2B5A40; background: #0C1F16">
+<div class="mz" aria-hidden="true" style="position: absolute; right: 0; top: 0; bottom: 0; width: 55%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr))"><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #CFF5D8"></span><span style="background: #0E2419"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #CFF5D8"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #CFF5D8"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #1E5A3A"></span><span style="background: #CFF5D8"></span><span style="background: #2B8A55"></span><span style="background: #12281D"></span><span style="background: #0E2419"></span><span style="background: #CFF5D8"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #CFF5D8"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #CFF5D8"></span><span style="background: #1E5A3A"></span><span style="background: #12281D"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #CFF5D8"></span><span style="background: #12281D"></span><span style="background: #1E5A3A"></span><span style="background: #2B8A55"></span><span style="background: #CFF5D8"></span><span style="background: #0E2419"></span><span style="background: #12281D"></span><span style="background: #1E5A3A"></span><span style="background: #CFF5D8"></span><span style="background: #2B8A55"></span><span style="background: #0E2419"></span><span style="background: #12281D"></span><span style="background: #1E5A3A"></span><span style="background: #CFF5D8"></span></div>
+<div style="position: relative; height: 100%; box-sizing: border-box; max-width: 520px; padding: 40px; display: flex; flex-direction: column; gap: 18px; background: linear-gradient(90deg, #0C1F16 70%, transparent)">
+<span style="align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 8px; border-radius: 4px; background: #CFF5D8; color: #04140A">02 · WATCH</span>
+<h3 style="margin: 0; font-size: 36px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.1">See every step as it runs.</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A9CDB7">Commands, files and pages show up live in the chat, line by line. The hub shows which bots are busy and which need you.</p>
+</div>
+</article>
+
+<article style="position: sticky; top: 104px; height: 440px; margin-bottom: 40px; border-radius: 16px; overflow: hidden; border: 1px solid #FF4D5E; background: #140A0C">
+<div class="mz" aria-hidden="true" style="position: absolute; right: 0; top: 0; bottom: 0; width: 55%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr))"><span style="background: #3A1218"></span><span style="background: #FF4D5E"></span><span style="background: #1E0A0D"></span><span style="background: #8A2A35"></span><span style="background: #3A1218"></span><span style="background: #1E0A0D"></span><span style="background: #FF4D5E"></span><span style="background: #8A2A35"></span><span style="background: #1E0A0D"></span><span style="background: #8A2A35"></span><span style="background: #FF4D5E"></span><span style="background: #3A1218"></span><span style="background: #1E0A0D"></span><span style="background: #FF4D5E"></span><span style="background: #8A2A35"></span><span style="background: #3A1218"></span><span style="background: #FF4D5E"></span><span style="background: #1E0A0D"></span><span style="background: #3A1218"></span><span style="background: #8A2A35"></span><span style="background: #1E0A0D"></span><span style="background: #FF4D5E"></span><span style="background: #3A1218"></span><span style="background: #8A2A35"></span><span style="background: #3A1218"></span><span style="background: #8A2A35"></span><span style="background: #1E0A0D"></span><span style="background: #FF4D5E"></span><span style="background: #3A1218"></span><span style="background: #1E0A0D"></span><span style="background: #8A2A35"></span><span style="background: #FF4D5E"></span><span style="background: #1E0A0D"></span><span style="background: #FF4D5E"></span><span style="background: #3A1218"></span><span style="background: #8A2A35"></span><span style="background: #1E0A0D"></span><span style="background: #3A1218"></span><span style="background: #FF4D5E"></span><span style="background: #8A2A35"></span><span style="background: #3A1218"></span><span style="background: #1E0A0D"></span><span style="background: #8A2A35"></span><span style="background: #FF4D5E"></span><span style="background: #1E0A0D"></span><span style="background: #3A1218"></span><span style="background: #8A2A35"></span><span style="background: #FF4D5E"></span></div>
+<div style="position: relative; height: 100%; box-sizing: border-box; max-width: 520px; padding: 40px; display: flex; flex-direction: column; gap: 18px; background: linear-gradient(90deg, #140A0C 70%, transparent)">
+<span style="align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 8px; border-radius: 4px; background: #FF4D5E; color: #1A0205">03 · APPROVE</span>
+<h3 style="margin: 0; font-size: 36px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.1">Nothing changes without you.</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: #E8C4C8">Writing, sending or deleting waits for your Allow. Turn on auto-review to let the safe steps through.</p>
+<div style="display: flex; gap: 10px; padding-top: 8px">
+<span style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 8px; background: #5CFF8A; color: #04140A; font-weight: 500">Allow</span>
+<span style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #8A2A35">Deny</span>
+</div>
+</div>
+</article>
+</div>
+</section>
+
+<div aria-hidden="true" style="border-top: 1px solid #1C3A2A; border-bottom: 1px solid #1C3A2A; background: #050C08; overflow: hidden; padding: 14px 0">
+<div class="mq" style="display: flex; width: max-content; gap: 48px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #8FB8A0; white-space: nowrap">
+<span>run_command</span><span style="color: #5CFF8A">■</span><span>read_file</span><span style="color: #5CFF8A">■</span><span>write_file</span><span style="color: #5CFF8A">■</span><span>browse_web</span><span style="color: #5CFF8A">■</span><span>send_email</span><span style="color: #5CFF8A">■</span><span>mcp_connect</span><span style="color: #5CFF8A">■</span><span>react 👀</span><span style="color: #5CFF8A">■</span>
+<span>run_command</span><span style="color: #5CFF8A">■</span><span>read_file</span><span style="color: #5CFF8A">■</span><span>write_file</span><span style="color: #5CFF8A">■</span><span>browse_web</span><span style="color: #5CFF8A">■</span><span>send_email</span><span style="color: #5CFF8A">■</span><span>mcp_connect</span><span style="color: #5CFF8A">■</span><span>react 👀</span><span style="color: #5CFF8A">■</span>
+</div>
+</div>
+
+<section id="get" style="position: relative; overflow: hidden; background: #5CFF8A; color: #04140A; padding: 130px 24px 150px; text-align: center">
+<div class="floor" aria-hidden="true" style="position: absolute; left: -50%; right: -50%; bottom: -40px; height: 360px; transform: perspective(420px) rotateX(62deg); transform-origin: bottom; background-image: linear-gradient(rgba(4,20,10,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(4,20,10,0.35) 1px, transparent 1px); background-size: 80px 80px"></div>
+<div class="iv" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 28px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">004 · get started</span>
+<h2 style="margin: 0; font-size: clamp(48px, 8vw, 104px); font-weight: 400; letter-spacing: -0.04em; line-height: 0.95; text-transform: uppercase">Put your crew<br>to work<span class="caret">_</span></h2>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px">
+<a href="https://github.com/bhumitsingh/ghebot/releases/latest" class="cta" style="display: inline-flex; align-items: center; height: 52px; padding: 0 22px; border-radius: 8px; background: #04140A; color: #5CFF8A; text-decoration: none; font-weight: 500">Download for Linux</a>
+<a href="https://github.com/bhumitsingh/ghebot/releases" class="cta" style="display: inline-flex; align-items: center; height: 52px; padding: 0 22px; border: 1px solid #04140A; border-radius: 8px; color: #04140A; text-decoration: none">Other platforms</a>
+</div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">Linux · AppImage and .deb</span>
+</div>
+</section>
+
+<footer style="padding: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; max-width: 1200px; margin: 0 auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8FB8A0">
+<span>ghebot</span><span>console.log · all systems normal</span>
+</footer>
+</div>
+</body>
+</html>
