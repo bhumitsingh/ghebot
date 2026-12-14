@@ -4,7 +4,6 @@ import { ARTIFACT_KIND_LABELS, cleanArtifactId, latest, type Artifact, type Arti
 import type { ArtifactViewRequest } from '../../shared/api';
 import { ChevronIcon, CloseIcon } from './Icons';
 import { Select } from './Select';
-import { WindowControls } from './TopBar';
 
 /** Which artifact the panel shows, and which version. A null version follows the latest. */
 export interface ArtifactSelection {
@@ -95,11 +94,10 @@ interface ArtifactPanelProps {
   selection: ArtifactSelection;
   onSelect(selection: ArtifactSelection): void;
   onClose(): void;
-  showWindowControls: boolean;
 }
 
 /** Side panel with the artifact's sealed preview, its source, and its versions. */
-export function ArtifactPanel({ artifacts, selection, onSelect, onClose, showWindowControls }: ArtifactPanelProps) {
+export function ArtifactPanel({ artifacts, selection, onSelect, onClose }: ArtifactPanelProps) {
   const theme = useTheme();
   const [tab, setTab] = useState<'preview' | 'code'>('preview');
   const [url, setUrl] = useState<string | null>(null);
@@ -167,7 +165,6 @@ export function ArtifactPanel({ artifacts, selection, onSelect, onClose, showWin
           <button className="circle-button small" title="Close panel" onClick={onClose}>
             <CloseIcon />
           </button>
-          {showWindowControls && <WindowControls />}
         </div>
       </header>
 

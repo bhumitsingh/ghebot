@@ -3,9 +3,8 @@ import { ARTIFACT_KIND_LABELS, ARTIFACT_KINDS, type ArtifactKind, type LibraryIt
 import type { ConversationSummary } from '../../shared/types';
 import { ArtifactKindIcon, useTheme } from './Artifacts';
 import { Avatar } from './Avatar';
-import { GridIcon, ListIcon, SearchIcon } from './Icons';
+import { GridIcon, ListIcon } from './Icons';
 import { Select } from './Select';
-import { WindowControls } from './TopBar';
 
 const OPENED_KEY = 'ghebot:artifact-opened';
 
@@ -121,11 +120,10 @@ interface LibraryProps {
   bots: ConversationSummary[];
   onOpen(item: LibraryItem): void;
   onMake(kind: ArtifactKind): void;
-  showWindowControls: boolean;
 }
 
 /** Every artifact from every bot, to search, filter and open. */
-export function Library({ bots, onOpen, onMake, showWindowControls }: LibraryProps) {
+export function Library({ bots, onOpen, onMake }: LibraryProps) {
   const [items, setItems] = useState<LibraryItem[] | null>(null);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<ArtifactKind | 'all'>('all');
@@ -186,18 +184,18 @@ export function Library({ bots, onOpen, onMake, showWindowControls }: LibraryPro
 
   return (
     <section className="library" aria-label="Library">
-      <div className="hub-titlebar drag">{showWindowControls && <WindowControls />}</div>
       <div className="library-scroll">
         <header className="library-head">
           <div>
-            <h2>Library</h2>
+            <span className="kicker">003 · everything your bots made</span>
+            <h2>Library.</h2>
             <p>
               {counts.all} {counts.all === 1 ? 'artifact' : 'artifacts'} from your bots
             </p>
           </div>
           <label className="library-search">
-            <SearchIcon size={16} />
-            <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search the library" spellCheck={false} />
+            <span className="library-search-prompt" aria-hidden>&gt;</span>
+            <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="grep artifacts" aria-label="Search the library" spellCheck={false} />
             <kbd>Ctrl F</kbd>
           </label>
         </header>

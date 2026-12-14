@@ -70,8 +70,10 @@ export function Composer(props: ComposerProps) {
             </>
           )}
         </div>
+        <span className="composer-prompt" aria-hidden>&gt;</span>
         <textarea
           ref={textarea}
+          aria-label={placeholder}
           value={value}
           placeholder={recording ? 'Listening…' : transcribing ? 'Transcribing…' : placeholder}
           rows={1}
@@ -93,7 +95,6 @@ export function Composer(props: ComposerProps) {
         ) : (
           <button className="accent-button send-button" onClick={submit} disabled={!value.trim()} title="Send (Enter)">
             <ArrowUpIcon />
-            <span className="send-label">Send</span>
           </button>
         )}
       </div>

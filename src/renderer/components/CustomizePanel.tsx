@@ -5,7 +5,6 @@ import { AvatarEditor } from './AvatarEditor';
 import type { ChatIdentity } from '../../shared/identity';
 import { CloseIcon } from './Icons';
 import { IdentityFields } from './IdentityFields';
-import { WindowControls } from './TopBar';
 
 export interface CustomizeTarget {
   kind: 'chat' | 'profile';
@@ -25,12 +24,10 @@ interface CustomizePanelProps {
   onChangeAvatar(avatar: AvatarStyle | null): void;
   onChangeIdentity?(identity: ChatIdentity | null): void;
   onClose(): void;
-  /** The panel takes the window's top-right corner while open, so it carries the window controls. */
-  showWindowControls: boolean;
 }
 
 /** Side panel for a chat's or the user's name and avatar. Changes save as you make them. */
-export function CustomizePanel({ target, onRename, onChangeAvatar, onChangeIdentity, onClose, showWindowControls }: CustomizePanelProps) {
+export function CustomizePanel({ target, onRename, onChangeAvatar, onChangeIdentity, onClose }: CustomizePanelProps) {
   const [name, setName] = useState(target.name);
   const isChat = target.kind === 'chat';
   const shape = isChat ? 'square' : 'circle';
@@ -60,7 +57,6 @@ export function CustomizePanel({ target, onRename, onChangeAvatar, onChangeIdent
           <button className="circle-button small" title="Close panel" onClick={onClose}>
             <CloseIcon />
           </button>
-          {showWindowControls && <WindowControls />}
         </div>
       </header>
 

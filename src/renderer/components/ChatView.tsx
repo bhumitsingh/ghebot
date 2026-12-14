@@ -8,6 +8,8 @@ import { IdentityCard } from './IdentityCard';
 import { resultFor, ToolCard } from './ToolCard';
 import { ArtifactCard, type ArtifactSelection } from './Artifacts';
 import type { Artifact } from '../../shared/artifacts';
+import type { ApprovalDecision, ApprovalRequest } from '../../shared/types';
+import { ApprovalRow } from './ApprovalRow';
 
 interface ChatViewProps {
   /** Starts the chosen use case in this bot: name, job, and a starter prompt in the composer. */
@@ -31,15 +33,20 @@ interface ChatViewProps {
   /** Every artifact in this chat, for the artifact cards. */
   artifacts: Artifact[];
   onOpenArtifact(selection: ArtifactSelection): void;
+  /** An approval from this bot, shown at the end of the chat. */
+  approval?: ApprovalRequest;
+  /** How many approvals this bot has waiting, the shown one included. */
+  approvalsWaiting: number;
+  onApproval(decision: ApprovalDecision): void;
 }
 
 const AVATAR_SIZE = 28;
 
-export function ChatView({ onUseCase, conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations, artifacts, onOpenArtifact }: ChatViewProps) {
+export function ChatView({ onUseCase, conversationId, title, messages, streaming, running, error, userName, chatAvatar, userAvatar: userLook, onRetry, onFixKey, onOpenSettings, onUndo, delegations, artifacts, onOpenArtifact, approval, approvalsWaiting, onApproval }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, streaming, error, delegations]);
+  }, [messages, streaming, error, delegations, approval]);
 
   // Tool results show inside their cards. A turn that only reacted with an emoji has nothing to show.
   const onlyReacted = (message: ChatMessage) => !message.content && Boolean(message.toolCalls?.length) && message.toolCalls!.every((call) => call.name === 'react');
@@ -120,6 +127,7 @@ export function ChatView({ onUseCase, conversationId, title, messages, streaming
           </div>
         )}
 
+        {approval && <ApprovalRow key={approval.id} request={approval} waiting={approvalsWaiting} onAnswer={onApproval} />}
         {error && <ErrorCard key={error} message={error} onRetry={onRetry} onFixKey={onFixKey} onOpenSettings={onOpenSettings} />}
         <div ref={bottomRef} />
       </div>

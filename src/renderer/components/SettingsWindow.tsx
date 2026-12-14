@@ -80,9 +80,9 @@ export function SettingsWindow({ settings, initialPane = 'general', onSave, onCl
         pickerWasOpen.current = false;
       }}
     >
-      <div className="modal settings-window" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(event) => event.stopPropagation()}>
+      <div className="modal settings-window" data-strip="settings.section" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(event) => event.stopPropagation()}>
         <header className="settings-top">
-          <h2 id="settings-title">Settings</h2>
+          <h2 id="settings-title">Settings.</h2>
           <button className="circle-button small" title="Close settings" aria-label="Close settings" onClick={onClose}>
             ×
           </button>
