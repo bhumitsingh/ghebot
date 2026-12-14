@@ -50,6 +50,14 @@ export const ChevronIcon = ({ size = 14 }: IconProps) => (
   <svg {...base(size)}><path d="m9 6 6 6-6 6" /></svg>
 );
 
+export const PinIcon = ({ size = 14 }: IconProps) => (
+  <svg {...base(size)} strokeWidth={1.6}><path d="M9 4h6l-1 5 3 3v1H7v-1l3-3-1-5z" /><path d="M12 13v7" /></svg>
+);
+
+export const HiveIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}><path d="M8 2.5l4 2.3v4.6L8 11.7 4 9.4V4.8z" /><path d="M16 2.5l4 2.3v4.6l-4 2.3-4-2.3V4.8z" /><path d="M12 12.3l4 2.3v4.6l-4 2.3-4-2.3v-4.6z" /></svg>
+);
+
 export const CaretDownIcon = ({ size = 14 }: IconProps) => (
   <svg {...base(size)} strokeWidth={2}><path d="m6 9 6 6 6-6" /></svg>
 );

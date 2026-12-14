@@ -8,6 +8,8 @@ export interface ApprovalPrompt {
   detail: string;
   /** The helper bot asking, when it is not the lead agent. */
   agent?: string;
+  /** The bot whose chat asked. Lets the hub show that bot as waiting. */
+  conversationId?: string;
 }
 
 /** Runs one shell command and resolves with its combined output and exit status. */

@@ -18,9 +18,11 @@ export function ApprovalDialog({ request, pendingCount, onAnswer }: ApprovalDial
         {pendingCount > 1 && <p className="muted small">{pendingCount - 1} more waiting after this one.</p>}
         <div className="modal-actions">
           <button className="pill-button" onClick={() => onAnswer('deny')}>Deny</button>
-          <button className="pill-button" onClick={() => onAnswer('session')} title={`Stop asking about ${request.scopeLabel} until this chat is closed or the app restarts`}>
-            Allow {request.scopeLabel} in this chat
-          </button>
+          {request.scopeLabel && (
+            <button className="pill-button" onClick={() => onAnswer('session')} title={`Stop asking about ${request.scopeLabel} until this chat is closed or the app restarts`}>
+              Allow {request.scopeLabel} in this chat
+            </button>
+          )}
           <button className="pill-button primary" onClick={() => onAnswer('once')} autoFocus>Allow once</button>
         </div>
       </div>

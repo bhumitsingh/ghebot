@@ -96,12 +96,17 @@ describe('Auto-review rules', () => {
 
 describe('General settings', () => {
   it('falls back to defaults for missing or invalid values', () => {
-    expect(cleanGeneral(undefined)).toEqual({ appearance: 'system', spellcheck: true, hardwareAcceleration: true });
-    expect(cleanGeneral({ appearance: 'neon' as never, spellcheck: 'yes' as never, hardwareAcceleration: false })).toEqual({
+    expect(cleanGeneral(undefined)).toEqual({ appearance: 'system', spellcheck: true, hardwareAcceleration: true, reactions: true });
+    expect(
+      cleanGeneral({ appearance: 'neon' as never, spellcheck: 'yes' as never, hardwareAcceleration: false, reactions: 'sure' as never }),
+    ).toEqual({
       appearance: 'system',
       spellcheck: true,
       hardwareAcceleration: false,
+      reactions: true,
     });
+    // Emoji reactions are on by default, and switching them off is remembered.
+    expect(cleanGeneral({ reactions: false }).reactions).toBe(false);
     expect(cleanGeneral({ microphoneId: 'abc' })).toMatchObject({ microphoneId: 'abc' });
     expect(cleanGeneral({ microphoneId: '' })).not.toHaveProperty('microphoneId');
   });

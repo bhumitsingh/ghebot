@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { ruleFor, type AutoReviewRule } from '../../shared/autoReview';
 import type { PermissionMode } from '../../shared/types';
+import { isExternalTool } from '../../shared/connections';
 
 /** Programs that are never run, whatever the user's settings. */
 export const BUILTIN_DENIED_PROGRAMS = ['sudo', 'su', 'doas', 'pkexec', 'mkfs', 'fdisk', 'parted', 'shutdown', 'reboot', 'poweroff', 'halt', 'init'];
@@ -60,7 +61,8 @@ export function checkCommand(command: string, extraDenylist: string[] = []): Com
 /** Tools that change the machine. Read-only mode refuses them outright. */
 export const MUTATING_TOOLS = new Set(['write_file', 'run_command']);
 
-export type PolicyDecision = { action: 'refuse'; reason: string } | { action: 'run' } | { action: 'ask'; grantKey: string; scopeLabel: string };
+/** `grantKey` null means "Allow in this chat" is not offered: the call asks every time. */
+export type PolicyDecision = { action: 'refuse'; reason: string } | { action: 'run' } | { action: 'ask'; grantKey: string | null; scopeLabel: string };
 
 /** Who is asking. The lead agent passes nothing; sub-agents name themselves. */
 export interface PolicyOptions {
@@ -90,7 +92,8 @@ export function decide(
   options: PolicyOptions = {},
 ): PolicyDecision {
   if (!requiresApproval) return { action: 'run' };
-  if (mode === 'read-only' && MUTATING_TOOLS.has(tool)) {
+  // Connection tools reach outside the workspace, so read-only mode refuses them too.
+  if (mode === 'read-only' && (MUTATING_TOOLS.has(tool) || isExternalTool(tool))) {
     return { action: 'refuse', reason: 'The workspace is in read-only mode. Ask the user to change the permission mode in Settings.' };
   }
 
@@ -132,6 +135,8 @@ export function decide(
 
   // File-write grants are shared by every agent in the chat (spec decision D6).
   if (tool === 'write_file' && mode === 'auto-edit') return { action: 'run' };
+  // Connection tools reach outside services with arguments the model wrote, so every call asks.
+  if (isExternalTool(tool)) return { action: 'ask', grantKey: null, scopeLabel: '' };
   if (grants.has(tool)) return { action: 'run' };
   return { action: 'ask', grantKey: tool, scopeLabel: tool === 'write_file' ? 'all file writes' : `all ${tool} calls` };
 }

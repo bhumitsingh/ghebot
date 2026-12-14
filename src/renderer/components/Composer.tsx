@@ -91,8 +91,9 @@ export function Composer(props: ComposerProps) {
             <StopIcon />
           </button>
         ) : (
-          <button className="accent-button" onClick={submit} disabled={!value.trim()} title="Send (Enter)">
+          <button className="accent-button send-button" onClick={submit} disabled={!value.trim()} title="Send (Enter)">
             <ArrowUpIcon />
+            <span className="send-label">Send</span>
           </button>
         )}
       </div>

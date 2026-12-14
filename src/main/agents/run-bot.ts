@@ -4,7 +4,7 @@ import type { AgentTool } from '../tools/types';
 import type { BotDefinition } from './types';
 
 /** Tools a sub-agent never gets, whatever its definition says. */
-const LEAD_ONLY_TOOLS = new Set(['delegate', 'update_identity']);
+const LEAD_ONLY_TOOLS = new Set(['delegate', 'update_identity', 'react']);
 
 export interface BotRunHooks {
   onText(delta: string): void;
