@@ -3,6 +3,7 @@ import type { ProviderPreset } from '../../shared/providers';
 import { describeError, type FriendlyError } from '../../shared/errors';
 import type { PublicSettings, SettingsUpdate } from '../../shared/types';
 import { BotFace } from './BotFace';
+import { KeyringWarning } from './KeyringWarning';
 
 interface KeySetupDialogProps {
   settings: PublicSettings;
@@ -106,7 +107,13 @@ export function KeySetupDialog({ settings, reason, onSave, onClose }: KeySetupDi
         </div>
         <div className="onboarding-heading">
           <h2 id="onboarding-title">{status.state === 'connected' ? "You're connected" : heading.title}</h2>
-          <p className="muted">{status.state === 'connected' ? 'Say hello whenever you are ready.' : heading.text}</p>
+          <p className="muted">
+            {status.state === 'connected'
+              ? 'Say hello whenever you are ready.'
+              : reason === 'welcome' && !settings.keychainAvailable
+                ? 'Connect a model provider to start chatting. Your key stays on this computer.'
+                : heading.text}
+          </p>
         </div>
 
         <div className="provider-choices" role="radiogroup" aria-label="Provider">
@@ -159,6 +166,8 @@ export function KeySetupDialog({ settings, reason, onSave, onClose }: KeySetupDi
             </button>
           </span>
         </label>
+
+        {!settings.keychainAvailable && <KeyringWarning />}
 
         {status.state === 'failed' && (
           <div className="onboarding-error" role="alert">

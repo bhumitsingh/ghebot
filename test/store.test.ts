@@ -38,6 +38,14 @@ describe('API keys per provider', () => {
     expect((await store.load()).provider.apiKey).toBe('nim-key');
   });
 
+  it('tells the window when there is no keyring, so it can warn that keys are only base64-encoded', async () => {
+    const store = new SettingsStore();
+    const saved = await store.update({ provider: { providerId: 'gemini', apiKey: 'k' } });
+    expect(saved.keychainAvailable).toBe(false);
+    expect(store.toPublic(await store.load()).keychainAvailable).toBe(false);
+    expect(settingsFile().provider.apiKeys.gemini).toMatch(/^plain:/);
+  });
+
   it('never writes a key in plain text', async () => {
     const store = new SettingsStore();
     await store.update({ provider: { providerId: 'gemini', apiKey: 'secret-gemini-key' } });

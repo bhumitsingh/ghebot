@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-const { cleanRules, pathMatches, ruleFor } = await import('../src/shared/autoReview');
+const { cleanRules, pathMatches, ruleFor, ruleProblem } = await import('../src/shared/autoReview');
 const { decide } = await import('../src/main/tools/policy');
 const { summarizeUsage } = await import('../src/main/usage');
 const { VaultStore, cleanVaultName } = await import('../src/main/vault');
@@ -41,6 +41,15 @@ describe('Auto-review rules', () => {
     ]);
     expect(cleaned.map((item) => [item.tool, item.pattern])).toEqual([['run_command', 'npm']]);
     expect(cleanRules('nope')).toEqual([]);
+  });
+
+  it('explains why a shell rule with a space or slash cannot be saved', () => {
+    expect(ruleProblem({ tool: 'run_command', pattern: 'npm test' })).toMatch(/space/);
+    expect(ruleProblem({ tool: 'run_command', pattern: '/usr/bin/ls' })).toMatch(/slash/);
+    expect(ruleProblem({ tool: 'run_command', pattern: 'bin\\ls' })).toMatch(/slash/);
+    expect(ruleProblem({ tool: 'run_command', pattern: 'npm' })).toBeNull();
+    // Paths are what file rules are made of.
+    expect(ruleProblem({ tool: 'write_file', pattern: 'docs/*' })).toBeNull();
   });
 
   it('matches folder prefixes and exact paths', () => {

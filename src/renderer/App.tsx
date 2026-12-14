@@ -459,7 +459,7 @@ export function App() {
           onCustomize={() => setCustomizing((current) => (current === 'chat' ? null : 'chat'))}
           model={settings?.provider.model ?? ''}
           mode={settings?.permissions.mode ?? 'ask'}
-          onOpenSettings={() => setShowSettings('general')}
+          onOpenSettings={() => setShowSettings('model')}
         />
         <ChatView
           onUseCase={(useCase) => void startUseCase(useCase)}
@@ -484,7 +484,7 @@ export function App() {
           approvalsWaiting={approvals.filter((request) => request.conversationId === activeId).length}
           onApproval={(decision) => routed.inline && void answerApproval(routed.inline.id, decision)}
           onFixKey={() => setKeySetup(error && describeError(error).kind === 'auth' ? 'rejected' : 'missing')}
-          onOpenSettings={() => setShowSettings('general')}
+          onOpenSettings={() => setShowSettings('model')}
         />
         <Composer
           value={draft}

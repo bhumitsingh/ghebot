@@ -179,7 +179,7 @@ export async function executeToolCall(
 
     if (decision.action === 'refuse') return { content: decision.reason, isError: true };
     if (decision.action === 'ask') {
-      const answer = await deps.requestApproval({ ...tool.describe(call.args, ctx), scopeLabel: decision.scopeLabel });
+      const answer = await deps.requestApproval({ ...tool.describe(call.args, ctx), scopeLabel: decision.grantKey ? decision.scopeLabel : '' });
       if (answer === 'deny') return { content: 'The user denied this action.', isError: true };
       if (answer === 'session' && decision.grantKey) deps.grants.add(decision.grantKey);
     }

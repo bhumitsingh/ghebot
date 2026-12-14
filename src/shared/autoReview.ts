@@ -28,6 +28,18 @@ export const AUTO_REVIEW_LABELS: Record<AutoReviewTool, string> = {
 
 const isTool = (value: unknown): value is AutoReviewTool => typeof value === 'string' && (AUTO_REVIEW_TOOLS as readonly string[]).includes(value);
 
+/**
+ * Why a rule cannot be saved, or null when it is fine. A shell rule names one program, so a
+ * pattern with a space or slash could never match and would otherwise be dropped silently.
+ */
+export function ruleProblem(rule: Pick<AutoReviewRule, 'tool' | 'pattern'>): string | null {
+  const pattern = rule.pattern.trim();
+  if (rule.tool !== 'run_command' || !pattern) return null;
+  if (/\s/.test(pattern)) return `"${pattern}" has a space. A shell rule matches one program name, like npm; it can't match arguments.`;
+  if (/[/\\]/.test(pattern)) return `"${pattern}" has a slash. Use the program name alone, like python3, not a path.`;
+  return null;
+}
+
 /** Keeps only well-formed rules, without duplicates, up to the cap. */
 export function cleanRules(value: unknown): AutoReviewRule[] {
   if (!Array.isArray(value)) return [];
@@ -40,7 +52,7 @@ export function cleanRules(value: unknown): AutoReviewRule[] {
     const pattern = typeof raw.pattern === 'string' ? raw.pattern.trim().slice(0, MAX_RULE_PATTERN_LENGTH) : '';
     if (!pattern) continue;
     // A shell rule names one program, so it can't be confused with arguments.
-    if (raw.tool === 'run_command' && /\s|[/\\]/.test(pattern)) continue;
+    if (ruleProblem({ tool: raw.tool, pattern })) continue;
     const key = `${raw.tool}|${raw.action}|${pattern}`;
     if (seen.has(key)) continue;
     seen.add(key);

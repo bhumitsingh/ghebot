@@ -18,7 +18,7 @@ type Info = 'changelog' | 'support' | null;
 const UNAVAILABLE = {
   plan: 'ghebot is free and runs on this computer, so there are no plans to upgrade.',
   ios: 'ghebot runs on the desktop only.',
-  account: 'ghebot has no accounts. Each computer keeps its own bots and settings.',
+  account: 'Adding a second account is not supported yet. Sign out to use a different account.',
   signOut: 'Nobody is signed in.',
 };
 

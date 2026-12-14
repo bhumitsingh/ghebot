@@ -180,6 +180,8 @@ export interface UsageSummary {
 export interface PublicSettings extends Omit<AppSettings, 'provider' | 'connections'> {
   provider: Omit<ProviderSettings, 'apiKey'> & { hasApiKey: boolean };
   connections: PublicConnection[];
+  /** False when the OS keyring is unavailable and secrets are only base64-encoded on disk. */
+  keychainAvailable: boolean;
 }
 
 export interface SettingsUpdate {

@@ -18,7 +18,7 @@ These go through the permission rules below:
 
 ## Permission modes
 
-The permission mode sets the starting rule. Change it in **Settings → Model & workspace → Permission mode**. The chip at the top right of the chat shows the current mode (`ask_first`, `auto_edit` or `read_only`) and the model. Click it to open Settings.
+The permission mode sets the starting rule. Change it in **Settings → Model & workspace → Permission mode**. The chip at the top right of the chat shows the current mode (`ask_first`, `auto_edit` or `read_only`) and the model. Click it to open **Settings → Model & workspace**.
 
 | Mode | Setting label | File writes | Shell commands | Connection tools |
 | --- | --- | --- | --- | --- |
@@ -57,10 +57,12 @@ Prompts are answered oldest first. A bot that is waiting shows `NEEDS_YOU (n)` i
 
 | Call | Button says | Covers |
 | --- | --- | --- |
-| File write | **Allow all file writes in this chat** | Every file write in this chat, including writes by helper bots. |
+| File write | **Allow all file writes in this chat** | Every file write in this chat, including writes by helper bots, except files an **Ask first** rule matches. |
+| File write an **Ask first** rule matches | **Allow this file in this chat** | Only that one file. Other file writes still ask. |
 | Command with one program | **Allow the npm command in this chat** | Commands that run only that program, for example any `npm …` command. |
 | Command with several programs | **Allow commands starting with git (others still ask) in this chat** | The first program. A later command runs without asking only if every program in it has been granted. |
 | Identity change | **Allow identity changes in this chat** | Further identity changes in this chat. |
+| Command an **Ask first** rule matches | (not offered) | The rule asks every time. |
 | Connection tool | (not offered) | Connection tools ask every time. |
 
 A command's "programs" are the first word of each part of the command, split at `;`, `&&`, `||`, `|`, `&` and new lines. For example `npm test && git status` runs the programs `npm` and `git`.
@@ -110,8 +112,9 @@ How rules apply:
 - Rules only change whether a prompt appears. They never allow something that is refused: the denylist, read-only mode and the Reviewer's read-only limit still apply.
 - Rules apply to the bot and to helper bots.
 - Rules do not apply to connection tools, which always ask.
-- A shell rule whose match has a space or a slash is dropped when you save.
-- When an **Ask first** rule matches, the prompt still offers an **Allow … in this chat** button, but the rule keeps asking for what it matches.
+- A shell rule whose match has a space or a slash can't be saved. The row is marked with a message explaining why, and **Save** refuses until you fix or remove it.
+- When an **Ask first** rule matches a file, the prompt offers **Allow this file in this chat**, which covers only that file. Other file writes in the chat still ask, and a general **Allow all file writes** grant does not skip an **Ask first** rule.
+- When an **Ask first** rule matches a command, the prompt offers no **Allow … in this chat** button: the rule asks every time.
 
 You can have up to 50 rules. Remember to choose **Save** at the bottom of the pane.
 
