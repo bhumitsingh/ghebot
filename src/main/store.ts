@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { decrypt, encrypt } from './secrets';
+import { decrypt, encrypt, keychainAvailable } from './secrets';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
@@ -255,6 +255,7 @@ export class SettingsStore {
       profile: settings.profile,
       provider: { ...provider, hasApiKey: Boolean(apiKey) },
       connections: settings.connections.map((connection) => ({ ...connection, hasToken: Boolean(this.connectionTokens[connection.id]) })),
+      keychainAvailable: keychainAvailable(),
     };
   }
 }

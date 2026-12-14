@@ -74,3 +74,36 @@ describe('decide', () => {
     expect(decide('run_command', { command: 'npm test' }, 'ask', [], none, true)).toEqual({ action: 'ask', grantKey: 'run_command:npm', scopeLabel: 'the npm command' });
   });
 });
+
+describe('decide with "Ask first" rules', () => {
+  const askEnv = { id: 'r1', tool: 'write_file' as const, pattern: '.env', action: 'ask' as const };
+  const askGit = { id: 'r2', tool: 'run_command' as const, pattern: 'git', action: 'ask' as const };
+
+  it('grants only the matched file, not every file write', () => {
+    const grants = new Set<string>();
+    const first = decide('write_file', { path: '.env' }, 'ask', [], grants, true, { rules: [askEnv], workspace: '/w' });
+    expect(first).toEqual({ action: 'ask', grantKey: 'write_file:file:.env', scopeLabel: 'this file' });
+    if (first.action === 'ask' && first.grantKey) grants.add(first.grantKey);
+
+    // The same file now runs without asking.
+    expect(decide('write_file', { path: './.env' }, 'ask', [], grants, true, { rules: [askEnv], workspace: '/w' })).toEqual({ action: 'run' });
+    // Any other file still asks, under the general scope.
+    expect(decide('write_file', { path: 'src/a.ts' }, 'ask', [], grants, true, { rules: [askEnv], workspace: '/w' })).toEqual({
+      action: 'ask',
+      grantKey: 'write_file',
+      scopeLabel: 'all file writes',
+    });
+  });
+
+  it('a general write_file grant does not cover a file an "Ask first" rule matches', () => {
+    const grants = new Set(['write_file']);
+    expect(decide('write_file', { path: 'src/a.ts' }, 'ask', [], grants, true, { rules: [askEnv], workspace: '/w' })).toEqual({ action: 'run' });
+    expect(decide('write_file', { path: '.env' }, 'ask', [], grants, true, { rules: [askEnv], workspace: '/w' }).action).toBe('ask');
+  });
+
+  it('does not offer an "in this chat" grant while a shell "Ask first" rule applies', () => {
+    expect(decide('run_command', { command: 'git status' }, 'ask', [], new Set(), true, { rules: [askGit] })).toEqual({ action: 'ask', grantKey: null, scopeLabel: '' });
+    // Even an existing grant for the program does not skip the rule.
+    expect(decide('run_command', { command: 'git status' }, 'ask', [], new Set(['run_command:git']), true, { rules: [askGit] }).action).toBe('ask');
+  });
+});

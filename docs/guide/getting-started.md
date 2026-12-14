@@ -25,7 +25,7 @@ When `GHEBOT_SERVER` is set, ghebot does not start its own server. Use an `https
 
 ### What the account does
 
-Signing in unlocks the chat. ghebot remembers you until you sign out, so you do not need the network to open the app again. Your bots and settings belong to this computer, not to the account: anyone who signs in on the same computer user sees the same bots.
+Signing in unlocks the chat. ghebot remembers you until you sign out or your session expires after 30 days. Each time it starts, ghebot checks the session with the sign-in server and shows the sign-in screen if it has expired. If the server cannot be reached, you stay signed in, so you do not need the network to open the app again. Your bots and settings belong to this computer, not to the account: anyone who signs in on the same computer user sees the same bots.
 
 To sign out, click your name at the bottom of the sidebar and choose **Sign out**.
 
@@ -55,7 +55,7 @@ You can choose **Skip for now** and add the key later. If you send a message wit
 
 You can also set the provider, key and model in **Settings → Model & workspace**. See [Providers](providers.md) and [Settings](settings.md#model--workspace).
 
-The key is encrypted and stored on your computer. See [Privacy and security](privacy-and-security.md#how-keys-and-tokens-are-stored).
+The key is stored on your computer, encrypted with your system keyring. If there is no keyring, the window warns **No system keyring found** and the key is stored only base64-encoded. See [Privacy and security](privacy-and-security.md#how-keys-and-tokens-are-stored).
 
 ## Pick a workspace folder
 

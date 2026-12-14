@@ -273,6 +273,11 @@ pre {
   background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--text); animation: msg-in 220ms ease-out both;
 }
 .onboarding-error span { color: var(--text-secondary); overflow-wrap: anywhere; }
+.keyring-warning {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent); color: var(--text);
+}
+.keyring-warning span { color: var(--text-secondary); }
 .onboarding .modal-actions { justify-content: space-between; }
 .onboarding .pill-button.primary { min-width: 110px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background 200ms; }
 .onboarding .pill-button.primary.connected { background: var(--ok); color: white; }
@@ -542,6 +547,8 @@ code { font-family: ui-monospace, 'JetBrains Mono', Menlo, monospace; font-size:
 .rule-row { display: grid; grid-template-columns: 160px 1fr 150px 28px; gap: 8px; align-items: center; }
 .rule-row input { height: 36px; border-radius: 10px; background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 0 10px; font-size: 13px; outline: none; user-select: text; }
 .rule-row .circle-button.small { width: 28px; height: 28px; }
+.rule-row input[aria-invalid='true'] { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.rule-problem { grid-column: 1 / -1; font-size: 12px; color: var(--danger); }
 
 /* Vault */
 .vault-row { grid-template-columns: 1fr auto auto auto auto; }

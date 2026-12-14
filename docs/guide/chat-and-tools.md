@@ -61,7 +61,7 @@ Tools from [Connections](connections.md) are added too. Every call to one of the
 ### Limits that keep tools contained
 
 - **Workspace only.** File tools and the folder a command runs in must be inside the workspace folder. A path that leads outside it is refused.
-- **No private network.** `web_fetch` refuses `localhost`, `.local` names and private network addresses (such as `10.x.x.x` and `192.168.x.x`). The check applies to the address the bot asks for; redirects are followed.
+- **No private network.** `web_fetch` refuses `localhost`, `.local` names and private network addresses (such as `10.x.x.x` and `192.168.x.x`). The check applies to the address the bot asks for and to every redirect: a public page that redirects to a private address is refused. At most 5 redirects are followed.
 - **Commands run apart from the app.** Shell commands run in a separate background process, so a hung or crashing command cannot freeze ghebot. A command is stopped after 60 seconds, along with everything it started. Stopping the turn stops it the same way.
 - **Text only.** Bots work with text. Images and file attachments are not supported in the chat.
 

@@ -23,7 +23,7 @@ export function ApprovalButtons({ request, onAnswer, autoFocus }: { request: App
         Allow once
       </button>
       {request.scopeLabel && (
-        <button className="pill-button" onClick={() => onAnswer('session')} title={`Stop asking about ${request.scopeLabel} until this chat is closed or the app restarts`}>
+        <button className="pill-button" onClick={() => onAnswer('session')} title={`Stop asking about ${request.scopeLabel} in this chat until the app restarts or the bot is deleted`}>
           Allow {request.scopeLabel} in this chat
         </button>
       )}

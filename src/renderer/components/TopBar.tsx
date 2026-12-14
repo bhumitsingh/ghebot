@@ -42,7 +42,7 @@ export function TopBar({ conversationId, title, job, avatar, onCustomize, runnin
           </span>
         </span>
       </button>
-      <button className={`mode-chip mode-${mode}`} onClick={onOpenSettings} title={`${model} · permission mode: ${MODE_LABEL[mode]} (opens Settings)`}>
+      <button className={`mode-chip mode-${mode}`} onClick={onOpenSettings} title={`${model} · permission mode: ${MODE_LABEL[mode]} (opens Model & workspace settings)`}>
         {MODE_CODE[mode]} · {model.split('/').pop()}
       </button>
     </header>

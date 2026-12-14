@@ -65,6 +65,8 @@ const execHost = new ExecHost();
 const mcp = new ConnectionManager();
 /** The sign-in server running inside the app, unless GHEBOT_SERVER points at another one. */
 let signInServer: LocalServer | null = null;
+/** Settles once the launch attempt to start the sign-in server is over, so the session check can reach it. */
+let signInServerStarting: Promise<boolean> = Promise.resolve(false);
 
 /** Starts the app's own sign-in server, or takes over the port if the copy that held it has quit. */
 async function ensureSignInServer(): Promise<boolean> {
@@ -176,7 +178,11 @@ function registerIpc(): void {
     await sections.remove(String(id));
     await conversations.clearSection(String(id));
   });
-  ipcMain.handle('auth:state', (): Promise<AuthState> => auth.state());
+  // The first call checks the saved session with the server and signs out if it has expired.
+  ipcMain.handle('auth:state', async (): Promise<AuthState> => {
+    await signInServerStarting;
+    return auth.checkedState();
+  });
   ipcMain.handle('auth:signin', (_event, email: unknown, password: unknown): Promise<AuthResult> =>
     auth.signIn(String(email ?? ''), String(password ?? '')),
   );
@@ -304,8 +310,8 @@ async function applyGeneral(general: { spellcheck: boolean }): Promise<void> {
 
 app.whenReady().then(async () => {
   handleArtifactScheme();
+  signInServerStarting = ensureSignInServer();
   registerIpc();
-  void ensureSignInServer();
   createWindow();
   await applyGeneral((await settings.load()).general);
   const runtime = await settings.runtimeConnections();

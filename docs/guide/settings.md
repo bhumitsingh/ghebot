@@ -41,6 +41,7 @@ Rules that decide which actions wait for your approval. **Always allow** skips t
 
 - **Add rule** adds a row. **×** (**Remove rule**) removes one.
 - Up to 50 rules. A match can be up to 200 characters.
+- A shell command match is one program name, with no spaces or slashes. A row that breaks this shows why under it, and **Save** refuses until it is fixed. This applies to every **Save** in Settings, because they all save the rules too.
 - With no rules, the pane says **No rules yet. Approval prompts work as usual.**
 
 Default: no rules.
@@ -93,7 +94,7 @@ This pane has its own **Save** and **Cancel**. **Save** closes Settings.
 | **Base URL** | Where model requests go. | `https://integrate.api.nvidia.com/v1` |
 | **Model** | The model name. | `nvidia/nemotron-3-ultra-550b-a55b` |
 | **Transcription model (voice input, OpenAI-compatible servers)** | The speech-to-text model for voice input. Blank means `whisper-1`. | Blank |
-| **API key** | The key for the selected provider. Shows **(saved; leave blank to keep)** when one is stored. Leave blank to keep it. | None |
+| **API key** | The key for the selected provider. Shows **(saved; leave blank to keep)** when one is stored. Leave blank to keep it. If your system has no keyring, a **No system keyring found** warning appears under this field: keys are then stored only base64-encoded. See [Privacy and security](privacy-and-security.md#how-keys-and-tokens-are-stored). | None |
 | **Workspace folder** | The only folder bots may read, write and run commands in. Type a path or choose **Choose…**. | Your home folder |
 | **Permission mode** | **Ask before every file write and command**, **Auto-approve file writes in the workspace; ask for commands**, or **Read-only: never write files or run commands**. See [Approvals and safety](approvals-and-safety.md#permission-modes). | Ask before every file write and command |
 | **Extra denied commands** | One per line: a program like `docker`, or a phrase like `push --force`. Added to the built-in denylist. | Empty |
@@ -103,7 +104,7 @@ The default system prompt is:
 
 > You are a careful desktop assistant. Use the tools when they help. Explain what you are about to do before running a command or writing a file.
 
-The pane notes what is always blocked: sudo, su, mkfs, shutdown/reboot, rm -rf / or ~, writes to disk devices, piping downloads into a shell. The full built-in list is in [Approvals and safety](approvals-and-safety.md#the-command-denylist).
+The pane lists what is always blocked: the programs sudo, su, doas, pkexec, mkfs, fdisk, parted, shutdown, reboot, poweroff, halt and init, and the patterns described in [Approvals and safety](approvals-and-safety.md#the-command-denylist).
 
 You can also change the workspace folder from the message box: **+ → Change workspace folder**. That saves at once.
 

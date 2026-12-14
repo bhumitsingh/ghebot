@@ -48,7 +48,7 @@ API keys, connection tokens, Vault secrets and the session token are encrypted w
 
 - Keys and tokens are decrypted only in ghebot's main process, the part of the app that is not a web page. The window you see only learns whether a key is saved, never the key itself.
 - Saved keys, tokens and secrets are never shown again in Settings.
-- If no keyring is available, safeStorage cannot encrypt. ghebot then stores these values only base64-encoded, which anyone who can read the file can reverse. Such values start with `plain:` in the file; encrypted ones start with `enc:`. If you use ghebot on a system with no keyring, protect `~/.config/agent-desk` accordingly.
+- If no keyring is available, safeStorage cannot encrypt. ghebot then stores these values only base64-encoded, which anyone who can read the file can reverse. Such values start with `plain:` in the file; encrypted ones start with `enc:`. When this happens, **Settings → Model & workspace** and the API key window show a **No system keyring found** warning. If you use ghebot on a system with no keyring, protect `~/.config/agent-desk` accordingly, or install and unlock a keyring, restart ghebot and save your keys again.
 - The keyring entry is tied to the data folder's location, which is why ghebot keeps the `agent-desk` folder name from its earlier name.
 
 ## The local sign-in server
@@ -59,7 +59,7 @@ The sign-in server is a small web server that runs inside ghebot. Its code is in
 - Accounts are stored in an SQLite database, `accounts.sqlite`.
 - Passwords are hashed with scrypt, a slow hashing method that makes guessing expensive, with a random salt per password. The password itself is never stored.
 - A wrong password and an unknown email take about the same time to answer, so the answer does not reveal whether an account exists.
-- Session tokens are random. The server stores only a SHA-256 hash of each token, so a copy of the database does not contain usable tokens. Sessions on the server last 30 days.
+- Session tokens are random. The server stores only a SHA-256 hash of each token, so a copy of the database does not contain usable tokens. Sessions on the server last 30 days. Each time ghebot starts, it checks the saved session with the server; if the server says it has expired, ghebot signs you out. If the server cannot be reached, you stay signed in.
 - After 20 sign-in or sign-up attempts for one email within 15 minutes, the server refuses more for a while.
 - Requests over 16 KB are refused.
 

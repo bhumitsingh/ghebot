@@ -47,6 +47,10 @@ If you set `GHEBOT_SERVER` to point at another server, the message ends with **C
 
 There is no password reset. Accounts are stored in `~/.config/agent-desk/accounts.sqlite`.
 
+### Signed out when ghebot starts
+
+Sessions last 30 days. Each time ghebot starts, it checks the saved session with the sign-in server, and if the server says the session has expired, you see the sign-in screen again. Sign in as usual. If the server cannot be reached at startup, ghebot keeps you signed in.
+
 ## Model errors in the chat
 
 When a turn fails, the chat shows an error card. **Show details** reveals the provider's own message. **Try again** sends your last message again.
@@ -63,7 +67,7 @@ When a turn fails, the chat shows an error card. **Show details** reveals the pr
 | **Can't reach the model provider** | A network error: no connection, a wrong base URL, or the server is down. | Check your internet connection and the **Base URL**. For a local server such as Ollama, make sure it is running. |
 | **Something went wrong** | Anything else. | Read the details. |
 
-The **Open settings** button on some cards opens Settings on the **General** pane. The model options are on the **Model & workspace** pane.
+The **Open settings** button on some cards opens **Settings → Model & workspace**, where the provider, model and key are.
 
 ## "Stopped after 12 tool steps without a final answer."
 

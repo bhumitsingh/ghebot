@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ProviderPreset } from '../../shared/providers';
-import { AUTO_REVIEW_LABELS, AUTO_REVIEW_TOOLS, MAX_AUTO_REVIEW_RULES, type AutoReviewRule, type AutoReviewTool } from '../../shared/autoReview';
+import { AUTO_REVIEW_LABELS, AUTO_REVIEW_TOOLS, MAX_AUTO_REVIEW_RULES, ruleProblem, type AutoReviewRule, type AutoReviewTool } from '../../shared/autoReview';
 import type { Appearance, PermissionMode, PublicSettings, SettingsUpdate, UsageSummary, UsageTotals, VaultEntry } from '../../shared/types';
 import { HELPER_BOTS } from '../../shared/bots';
 import { isSelectOpen, Select } from './Select';
@@ -11,11 +11,13 @@ import { CATALOG_CATEGORIES, CONNECTION_CATALOG, type CatalogCategory, type Cata
 import { ConnectionIcon } from '../connectionIcons';
 import type { ConnectionInput } from '../../shared/api';
 import { SearchIcon } from './Icons';
+import { KeyringWarning } from './KeyringWarning';
+import { BUILTIN_DENIED_PROGRAMS } from '../../shared/denylist';
 
 export type SettingsPane = 'general' | 'auto-review' | 'vault' | 'connections' | 'usage' | 'model';
 
 const PANES: Array<{ id: SettingsPane; label: string; hint: string }> = [
-  { id: 'general', label: 'General', hint: 'Appearance, spelling, microphone and the GPU' },
+  { id: 'general', label: 'General', hint: 'Appearance, spelling, microphone, the GPU, reactions, artifacts and helper bots' },
   { id: 'auto-review', label: 'Auto-review', hint: 'Rules for which actions ask you first' },
   { id: 'vault', label: 'Vault', hint: 'Named secrets, kept encrypted' },
   { id: 'connections', label: 'Connections', hint: 'Connect apps and tools. Changes save at once, and every tool call asks you first.' },
@@ -51,6 +53,12 @@ export function SettingsWindow({ settings, initialPane = 'general', onSave, onCl
   }, [onClose]);
 
   const save = async (update: SettingsUpdate) => {
+    // Every save sends the rules, so a rule that would be dropped blocks all saves until it is fixed.
+    if (rules.some((rule) => ruleProblem(rule))) {
+      setPane('auto-review');
+      setError('Fix the highlighted Auto-review rules before saving.');
+      return false;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -260,7 +268,9 @@ function AutoReviewPane({ rules, onChange }: { rules: AutoReviewRule[]; onChange
       </p>
       {rules.length === 0 && <p className="muted small">No rules yet. Approval prompts work as usual.</p>}
       <ul className="rule-list">
-        {rules.map((rule, index) => (
+        {rules.map((rule, index) => {
+          const problem = ruleProblem(rule);
+          return (
           <li key={rule.id} className="rule-row">
             <Select<AutoReviewTool>
               aria-label="Action"
@@ -270,6 +280,8 @@ function AutoReviewPane({ rules, onChange }: { rules: AutoReviewRule[]; onChange
             />
             <input
               value={rule.pattern}
+              aria-invalid={Boolean(problem)}
+              aria-describedby={problem ? `rule-problem-${rule.id}` : undefined}
               aria-label="Match"
               placeholder={rule.tool === 'run_command' ? 'program, e.g. npm' : 'path, e.g. docs/*'}
               onChange={(event) => update(index, { pattern: event.target.value })}
@@ -286,8 +298,14 @@ function AutoReviewPane({ rules, onChange }: { rules: AutoReviewRule[]; onChange
             <button className="circle-button small" title="Remove rule" aria-label="Remove rule" onClick={() => onChange(rules.filter((_, position) => position !== index))}>
               ×
             </button>
+            {problem && (
+              <span id={`rule-problem-${rule.id}`} className="rule-problem" role="alert">
+                {problem}
+              </span>
+            )}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {rules.length < MAX_AUTO_REVIEW_RULES && (
         <button className="pill-button" onClick={add}>
@@ -554,6 +572,7 @@ function ModelPane({ settings, onSave, onClose }: { settings: PublicSettings; on
         </span>
         <input type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
       </label>
+      {!settings.keychainAvailable && <KeyringWarning />}
       <label className="side-field">
         <span>Workspace folder</span>
         <div className="row">
@@ -588,7 +607,11 @@ function ModelPane({ settings, onSave, onClose }: { settings: PublicSettings; on
           Extra denied commands <span className="muted">(one per line: a program like <code>docker</code>, or a phrase like <code>push --force</code>)</span>
         </span>
         <textarea rows={3} value={denylist} placeholder={'docker\npush --force'} onChange={(event) => setDenylist(event.target.value)} />
-        <span className="muted small">Always blocked: sudo, su, mkfs, shutdown/reboot, rm -rf / or ~, writes to disk devices, piping downloads into a shell.</span>
+        <span className="muted small">
+          Always blocked: the programs {BUILTIN_DENIED_PROGRAMS.join(', ')} (including variants like <code>mkfs.ext4</code>); recursive deletes of /, ~ or
+          $HOME; <code>dd</code> or redirects onto disk devices; fork bombs; piping <code>curl</code> or <code>wget</code> into a shell; and
+          <code> chmod 777 /</code>.
+        </span>
       </label>
       <label className="side-field">
         <span>System prompt</span>

@@ -3,8 +3,9 @@ import { ruleFor, type AutoReviewRule } from '../../shared/autoReview';
 import type { PermissionMode } from '../../shared/types';
 import { isExternalTool } from '../../shared/connections';
 
-/** Programs that are never run, whatever the user's settings. */
-export const BUILTIN_DENIED_PROGRAMS = ['sudo', 'su', 'doas', 'pkexec', 'mkfs', 'fdisk', 'parted', 'shutdown', 'reboot', 'poweroff', 'halt', 'init'];
+import { BUILTIN_DENIED_PROGRAMS } from '../../shared/denylist';
+
+export { BUILTIN_DENIED_PROGRAMS };
 
 /** Patterns that are refused anywhere in a command. */
 const BUILTIN_DENIED_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
@@ -107,7 +108,8 @@ export function decide(
     }
     const reviewed = ruleFor(options.rules ?? [], 'run_command', { programs: verdict.programs });
     if (reviewed === 'allow') return { action: 'run' };
-    if (reviewed === 'ask') return askFor(verdict.programs[0] ?? 'this', options.agent);
+    // "Ask first" asks every time, so there is no chat grant to offer.
+    if (reviewed === 'ask') return { action: 'ask', grantKey: null, scopeLabel: '' };
     // A chat grant covers one program. A command qualifies only if every program in it is granted.
     const prefix = options.agent ? `${options.agent}:` : '';
     const keys = verdict.programs.map((program) => `${prefix}run_command:${program}`);
@@ -128,9 +130,15 @@ export function decide(
   }
 
   if (tool === 'write_file') {
-    const reviewed = ruleFor(options.rules ?? [], 'write_file', { path: workspaceRelative(options.workspace, args.path) });
+    const relative = workspaceRelative(options.workspace, args.path);
+    const reviewed = ruleFor(options.rules ?? [], 'write_file', { path: relative });
     if (reviewed === 'allow') return { action: 'run' };
-    if (reviewed === 'ask') return { action: 'ask', grantKey: tool, scopeLabel: 'this file' };
+    if (reviewed === 'ask' && relative !== undefined) {
+      // The grant covers this one file only, never the general write_file grant.
+      const key = fileGrantKey(relative);
+      if (grants.has(key)) return { action: 'run' };
+      return { action: 'ask', grantKey: key, scopeLabel: 'this file' };
+    }
   }
 
   // File-write grants are shared by every agent in the chat (spec decision D6).
@@ -150,9 +158,9 @@ function workspaceRelative(workspace: string | undefined, requested: unknown): s
   return relative.startsWith('..') || path.isAbsolute(relative) ? undefined : relative;
 }
 
-function askFor(program: string, agent: string | undefined): PolicyDecision {
-  const prefix = agent ? `${agent}:` : '';
-  return { action: 'ask', grantKey: `${prefix}run_command:${program}`, scopeLabel: `the ${program} command` };
+/** The chat grant for one file an "Ask first" rule matched. */
+export function fileGrantKey(relativePath: string): string {
+  return `write_file:file:${relativePath}`;
 }
 
 // ---------- Read-only command check ----------
