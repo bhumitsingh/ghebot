@@ -13,7 +13,7 @@ Download from the [latest release](https://github.com/bhumitsingh/ghebot/release
 
 ## Install (Windows)
 
-Download `ghebot-Setup-*.exe` from the [latest release](https://github.com/bhumitsingh/ghebot/releases/latest) and run it. There is also a zip: unzip it anywhere and run `ghebot.exe`. The builds are not code-signed yet, so Windows SmartScreen may warn you; choose **More info → Run anyway**.
+Download `ghebot-*-win-x64.zip` from the [latest release](https://github.com/bhumitsingh/ghebot/releases/latest), unzip it anywhere and run `ghebot.exe`. The builds are not code-signed yet, so Windows SmartScreen may warn you; choose **More info → Run anyway**.
 
 Then create an account (it stays on your computer), add a model provider key, and make your first bot. See [Getting started](docs/guide/getting-started.md).
 
