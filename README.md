@@ -11,6 +11,10 @@ Download from the [latest release](https://github.com/bhumitsingh/ghebot/release
 - **AppImage:** `chmod +x ghebot-*.AppImage`, then run it. It needs `libfuse2`; without it, start it with `--appimage-extract-and-run`.
 - **.deb:** `sudo apt install ./ghebot_*_amd64.deb`
 
+## Install (Windows)
+
+Download `ghebot-*-win-x64.zip` from the [latest release](https://github.com/bhumitsingh/ghebot/releases/latest), unzip it anywhere and run `ghebot.exe`. The builds are not code-signed yet, so Windows SmartScreen may warn you; choose **More info → Run anyway**.
+
 Then create an account (it stays on your computer), add a model provider key, and make your first bot. See [Getting started](docs/guide/getting-started.md).
 
 ## What it does
@@ -34,6 +38,8 @@ npm run dev          # the app, with hot reload
 npm run typecheck
 npm test
 npm run dist:linux   # AppImage and .deb in dist/
+npm run dist:win     # Windows installer and zip (installer needs Windows or Wine)
+npm run dist:win:zip # Windows zip only, builds on Linux without Wine
 ```
 
 See [Developers](docs/guide/developers.md) for the project layout, the IPC surface, and how to add tools and providers.

@@ -1,6 +1,6 @@
 {
   "name": "ghebot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Desktop AI agent: chat, local tools with approval, voice input, pluggable model providers",
   "license": "SEE LICENSE IN EULA.md",
@@ -13,7 +13,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/cli.ts",
-    "dist:linux": "electron-vite build && electron-builder --linux"
+    "dist:linux": "electron-vite build && electron-builder --linux",
+    "dist:win": "electron-vite build && electron-builder --win --x64",
+    "dist:win:zip": "electron-vite build && electron-builder --win zip --x64"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -55,6 +57,34 @@
       "category": "Utility",
       "maintainer": "ghebot <noreply@ghebot.local>",
       "synopsis": "Desktop AI agent"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "license": "EULA.md",
+      "createDesktopShortcut": true,
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
     }
   },
   "desktopName": "ghebot.desktop"
