@@ -1,6 +1,6 @@
 {
   "name": "ghebot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Desktop AI agent: chat, local tools with approval, voice input, pluggable model providers",
   "license": "SEE LICENSE IN EULA.md",
